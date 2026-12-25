@@ -1,0 +1,1786 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>ito</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    color-scheme: light dark;
+    --bg:#171733; --surface:#23234a; --surface-2:#2d2d5c; --text:#f4f4ff; --dim:#a5a5d0;
+    --border:#3d3d75; --accent:#ff4757; --on-accent:#ffffff; --yellow:#ffd32a; --mint:#2ed573;
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#eceafd; --surface:#ffffff; --surface-2:#f3f1ff; --text:#23234a; --dim:#6d6da3; --border:#cfcbf0; }
+  }
+  html,body{margin:0}
+  body{
+    font-family:"M PLUS Rounded 1c",system-ui,sans-serif; background:var(--bg); color:var(--text);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  .hidden{display:none!important}
+  .wrap{max-width:120rem;margin:0 auto;padding:0 16px}
+  @media(min-width:640px){.wrap{padding:0 24px}}
+  header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:16px 0 12px;flex-wrap:wrap}
+  .logo{font-size:36px;font-weight:800;letter-spacing:-.02em;line-height:1;margin:0}
+  .logo .dot{color:var(--accent)}
+  .tagline{font-size:14px;color:var(--dim);margin:0}
+  .head-left{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+  .head-right{display:flex;align-items:flex-start;gap:12px}
+  .lvl{text-align:right}
+  .lvl .l1{font-size:14px;font-weight:700}
+  .lvl .hearts{font-size:18px;line-height:1.1}
+  .lvl .hearts .off{opacity:.25}
+  .lvl .elapsed{font-size:12px;color:var(--dim);margin-top:2px}
+  .dotlvl{font-size:10px;letter-spacing:.15em;margin-left:6px}
+  .dotlvl .on{color:var(--yellow)} .dotlvl .off{color:var(--dim);opacity:.4}
+  .iconbtn{width:36px;height:36px;min-height:36px;border:none;border-radius:999px;background:var(--surface);color:var(--dim);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+  .iconbtn svg{width:18px;height:18px}
+  main{padding-bottom:16px}
+  .card{background:var(--surface);border-radius:var(--radius);padding:20px}
+  @media(min-width:1024px){.card{padding:24px}}
+  h2.title{font-size:20px;font-weight:700;margin:0}
+  h2.title-lg{font-size:18px;font-weight:700;margin:0}
+  .dim{color:var(--dim)} .small{font-size:14px} .bold{font-weight:700}
+  .err{color:var(--accent);font-size:14px}
+  .ok{color:var(--mint);font-size:14px}
+  input[type=text],input[type=search]{
+    font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--border);
+    border-radius:12px;padding:8px 12px;min-width:0;
+  }
+  input:focus{outline:2px solid var(--yellow);outline-offset:1px}
+  .btn{font:inherit;font-weight:700;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);padding:8px 16px;cursor:pointer}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn-accent{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:800}
+  .btn-mint{background:var(--mint);color:#0c3520;border-color:transparent;font-weight:800}
+  .btn-big{width:100%;padding:12px;font-size:18px;font-weight:800;border-radius:12px}
+  .btn-ghost{background:transparent;color:var(--dim)}
+  .btn-armed{border-color:var(--accent)!important;color:var(--accent)!important;font-weight:700}
+  .btn-confirm{background:var(--yellow)!important;color:#23234a!important;border-color:transparent;box-shadow:0 0 0 2px var(--accent)}
+  .rowflex{display:flex;gap:8px} .rowflex>*{min-width:0}
+  .grow{flex:1} .shrink0{flex:none}
+  .mt1{margin-top:4px}.mt2{margin-top:8px}.mt3{margin-top:12px}.mt4{margin-top:16px}
+  /* entry */
+  .entry{max-width:48rem;margin:8px auto 0}
+  @media(min-width:1024px){.entry{max-width:64rem}}
+  .entry-grid{display:grid;gap:24px}
+  @media(min-width:1024px){.entry-grid{grid-template-columns:1fr 1fr;gap:40px}}
+  .rules{font-size:14px;line-height:1.65;color:var(--dim)}
+  .rules p.t{font-weight:700;color:var(--text);margin:0}
+  .rules ol{margin:8px 0 0;padding-left:20px}
+  .rules li{margin:4px 0}
+  .notice{background:var(--surface-2);border-radius:12px;padding:8px 12px;font-size:14px}
+  /* game layout: left players + right main */
+  .game-grid{display:grid;gap:16px;align-items:start}
+  @media(min-width:1024px){.game-grid{grid-template-columns:17rem minmax(0,1fr)}}
+  .stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .playerbar{background:var(--surface);border-radius:var(--radius);padding:16px}
+  .playerbar .count{font-size:12px;color:var(--dim);margin:0 0 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  @media(min-width:1024px){.chips{flex-direction:column;flex-wrap:nowrap;align-items:stretch}}
+  .chip{border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;background:var(--surface-2)}
+  @media(min-width:1024px){.chip{border-radius:12px;padding:8px 12px}}
+  .chip.me{background:var(--yellow);color:#23234a}
+  .chip.offline{opacity:.5}
+  .chip .pdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .chip .pdot.on{background:var(--mint)} .chip .pdot.off{background:var(--dim)}
+  .chip .sub{font-weight:400;opacity:.8;margin-left:4px}
+  .chip.me .sub{opacity:.8}
+  /* theme banner */
+  .theme-banner{background:var(--yellow);color:#23234a;border-radius:var(--radius);padding:16px 20px;text-align:center}
+  .theme-banner .k{font-size:12px;font-weight:700;letter-spacing:.15em;margin:0}
+  .theme-banner .t{font-size:24px;font-weight:800;margin:2px 0 0}
+  @media(min-width:1024px){.theme-banner .t{font-size:30px}}
+  .theme-banner .s{font-size:12px;margin-top:4px}
+  /* my cards */
+  .cards-grid{display:grid;gap:12px}
+  @media(min-width:768px){.cards-grid{grid-template-columns:1fr 1fr}}
+  .mycard{background:var(--surface);border-radius:var(--radius);padding:16px}
+  .mycard.urgent{box-shadow:0 0 0 2px var(--yellow)}
+  .mycard.played{opacity:.6}
+  .mycard-in{display:flex;gap:16px;align-items:flex-start}
+  .numtile{width:72px;height:96px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;background:var(--surface-2);box-shadow:0 0 0 2px var(--yellow)}
+  .numtile.plain{box-shadow:none}
+  .numtile .n{font-size:36px;font-weight:800;line-height:1}
+  .numtile .u{font-size:10px;color:var(--dim)}
+  .scale{margin-top:12px;padding:0 6px}
+  .scale .bar{position:relative;height:6px;border-radius:999px;background:var(--border)}
+  .scale .mark{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 2px var(--surface);transform:translate(-50%,-50%)}
+  .scale .lbls{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-top:4px}
+  /* table pile */
+  .pile{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;list-style:none;padding:0}
+  @media(min-width:1024px){.pile{gap:12px}}
+  .pilecard{width:72px;display:flex;flex-direction:column;align-items:center;border-radius:12px;padding:8px 4px;background:var(--surface-2)}
+  @media(min-width:1024px){.pilecard{width:80px;padding:12px 4px}}
+  .pilecard .ord{font-size:10px;color:var(--dim)}
+  .pilecard .big{font-size:30px;font-weight:800;line-height:1.15}
+  @media(min-width:1024px){.pilecard .big{font-size:36px}}
+  .pilecard .big.q{color:var(--dim)}
+  .pilecard .owner{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pilecard .badge{margin-top:2px;border-radius:4px;padding:0 4px;font-size:10px;font-weight:700}
+  .badge-you{background:var(--yellow);color:#23234a}
+  .badge-new{background:var(--accent);color:var(--on-accent)}
+  .pilecard .expr{font-size:10px;color:var(--dim);text-align:center;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .pilecard .broke{font-size:10px;font-weight:700;color:var(--accent);margin-top:2px}
+  .ring-mint{box-shadow:0 0 0 2px var(--mint)} .ring-accent{box-shadow:0 0 0 2px var(--accent)}
+  .ring-border{box-shadow:0 0 0 1px var(--border)} .ring-yellow{box-shadow:0 0 0 2px var(--yellow)}
+  .orderrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:var(--dim)}
+  .orderchip{border-radius:8px;background:var(--surface-2);padding:2px 8px}
+  .orderchip .n{font-weight:700;color:var(--text)}
+  .orderchip .o{font-size:10px;margin-left:4px}
+  /* expressions list */
+  .exprlist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .exprlist li{font-size:14px}
+  .exprrow{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;background:none;border:none;color:inherit;font:inherit;padding:2px 4px;border-radius:8px}
+  button.exprrow{cursor:pointer;min-height:0}
+  .rankdot{width:20px;height:20px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;transform:translateY(4px)}
+  .rankdot.on{background:var(--yellow);color:#23234a}
+  .rankdot.off{box-shadow:0 0 0 1px var(--border)}
+  /* result */
+  .result-banner{border-radius:var(--radius);padding:20px;text-align:center}
+  .result-banner .big{font-size:30px;font-weight:800;margin:0}
+  @media(min-width:1024px){.result-banner .big{font-size:36px}}
+  .result-banner .sub{font-size:14px;font-weight:700;margin-top:4px}
+  .bg-mint{background:var(--mint);color:#0c3520} .bg-accent{background:var(--accent);color:var(--on-accent)} .bg-yellow{background:var(--yellow);color:#23234a}
+  /* history */
+  .hist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+  .hist li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+  /* themes */
+  .themechips{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+  .themechips li{border-radius:999px;background:var(--surface-2);padding:4px 12px;font-size:14px;display:flex;align-items:center;gap:4px}
+  .themechips .del{width:24px;height:24px;min-height:24px;border:none;border-radius:999px;background:none;color:var(--dim);cursor:pointer;padding:0 4px;width:auto}
+  .themechips .del.armed{color:var(--accent);font-weight:700;font-size:12px}
+  .themechips li.armed{box-shadow:0 0 0 1px var(--accent)}
+  summary{cursor:pointer}
+  details.plain summary{font-size:14px;font-weight:700;background:var(--surface);border-radius:var(--radius);padding:12px 16px;list-style:none}
+  details.plain summary::-webkit-details-marker{display:none}
+  .divider{border-top:1px solid var(--border);margin-top:16px;padding-top:16px}
+  .sidebox{border-top:1px solid var(--border);padding-top:16px;margin-top:24px}
+  @media(min-width:1280px){.sidebox{border-top:none;border-left:1px solid var(--border);padding-top:0;padding-left:32px;margin-top:0}}
+  .split2{display:grid;gap:24px}
+  @media(min-width:1280px){.split2{grid-template-columns:1fr 1fr;gap:40px}}
+  .split-main{display:grid;gap:16px;align-items:start}
+  @media(min-width:1280px){.split-main{grid-template-columns:minmax(0,1fr) 21rem}}
+  footer.arena{border-top:1px solid var(--border);padding:12px 0;text-align:center}
+  footer.arena p{margin:0;white-space:nowrap;font-size:12px;color:var(--dim)}
+  @media(min-width:640px){footer.arena p{font-size:14px}}
+  footer.arena a{font-weight:700;color:var(--yellow);text-decoration:underline;text-underline-offset:2px}
+  .netbar{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);margin-bottom:12px;flex-wrap:wrap}
+  .netdot{width:10px;height:10px;border-radius:50%;background:#bbb;flex:none}
+  .netdot.on{background:var(--mint)} .netdot.wait{background:var(--yellow)}
+  .warnbanner{background:var(--surface-2);border:1px solid var(--accent);color:var(--accent);border-radius:12px;padding:8px 12px;font-weight:700;font-size:13.5px;line-height:1.6;margin-bottom:12px}
+  .toast{background:var(--surface-2);border:1px solid var(--accent);color:var(--accent);border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px}
+  @media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="head-left">
+      <p class="logo">ito<span class="dot">.</span></p>
+      <p class="tagline">数字の大きさを言葉で伝えて、小さい順に出す協力ゲーム</p>
+    </div>
+    <div class="head-right">
+      <div class="lvl hidden" id="lvl-box">
+        <p class="l1" style="margin:0">LEVEL <span id="lvl-num">1</span><span class="dotlvl" id="lvl-dots" aria-hidden="true"></span></p>
+        <p class="hearts" id="hearts" style="margin:0" aria-label="ライフ"></p>
+        <p class="elapsed hidden" id="elapsed"></p>
+      </div>
+      <button type="button" class="iconbtn" id="btn-sound" aria-label="効果音を切り替える" aria-pressed="true"></button>
+      <button type="button" class="iconbtn" id="btn-vibrate" aria-label="バイブレーションを切り替える" aria-pressed="true"></button>
+    </div>
+  </header>
+
+  <main>
+    <div class="netbar"><span class="netdot wait" id="net-dot"></span><span id="net-txt">接続中…</span><span id="net-updated"></span></div>
+    <div class="warnbanner hidden" id="warn-banner"></div>
+
+    <!-- ===== 入室 ===== -->
+    <section id="scr-entry">
+      <div class="card entry">
+        <div class="entry-grid">
+          <div>
+            <h2 class="title">部屋に入る</h2>
+            <p class="notice hidden mt2" id="autoleft-note" role="status">部屋から退出になっていたよ（応答がないと自動で退出になるよ）。もう一度名前を入れて参加してね</p>
+            <p class="small dim mt1" id="room-status">読み込み中…</p>
+            <p class="small dim mt1" id="room-names"></p>
+            <form class="rowflex mt3" id="form-join">
+              <input type="text" id="in-name" class="grow" aria-label="表示名" placeholder="例：てれみ" maxlength="20" autocomplete="off">
+              <button type="submit" class="btn btn-accent shrink0" id="btn-join" style="padding:8px 20px">参加</button>
+            </form>
+            <p class="err hidden" id="join-err"></p>
+            <p class="small dim mt2">部屋は1つだけ。みんなそれぞれ自分のスマホ・PCでこのページを開いて参加してね。あなたの数字はあなたの端末にだけ届くよ。</p>
+          </div>
+          <div class="rules" style="border-top:1px solid var(--border);padding-top:16px" id="rules-entry"></div>
+        </div>
+      </div>
+      <footer class="arena" style="margin-top:16px"><p>テレみゲームアリーナ｜<a href="https://teremivt.github.io/" target="_blank" rel="noopener">https://teremivt.github.io/</a></p></footer>
+    </section>
+
+    <!-- ===== ゲーム ===== -->
+    <section id="scr-game" class="hidden">
+      <div class="game-grid">
+        <aside class="playerbar" aria-label="プレイヤー一覧">
+          <p class="count" id="player-count"></p>
+          <div class="chips" id="player-chips"></div>
+        </aside>
+        <div class="stack" id="main-col"></div>
+      </div>
+      <footer class="arena hidden" id="arena-foot-game" style="margin-top:16px"><p>テレみゲームアリーナ｜<a href="https://teremivt.github.io/" target="_blank" rel="noopener">https://teremivt.github.io/</a></p></footer>
+    </section>
+  </main>
+</div>
+<script>
+"use strict";
+/* ================= 基本データ（元の ito と同じ） ================= */
+var DEFAULT_THEMES = ["人気のある食べ物","人気のない食べ物","重いもの","軽いもの","速いもの","遅いもの","大きいもの","小さいもの","高いもの（値段）","安いもの","うるさい音","静かな場所","暑い場所","寒い場所","かわいい動物","こわい動物","強い生き物","弱い生き物","おいしい飲み物","苦いもの","甘いもの","辛いもの","長いもの","短いもの","遠い場所","近い場所","有名な人","モテる人の特徴","部屋にあるもの","学校にあるもの","コンビニで買うもの","旅行に持っていきたいもの","宝くじで買いたいもの","無人島に持っていきたいもの","デートで行きたい場所","子どものころ好きだったもの","今ほしいもの","幸せを感じる瞬間","テンションが上がること","やる気が出ないこと","眠くなること","お金がかかりそうな趣味","片手で持てる重さ","テンションが上がる音","冬に食べたいもの","夏に行きたい場所","懐かしさを感じるもの","大人っぽいと思うもの","子どもっぽいと思うもの","家にあると便利なもの","声が大きい動物","動きがゆっくりな生き物"];
+var MAX_LEVEL = 3, START_LIVES = 3, MAX_REROLLS = 2;
+var ONLINE_MS = 20000;        /* 緑ドット（オンライン）判定 */
+var STALE_MS = 120000;        /* 2分無応答で自動退出扱い */
+var DEAL_FRESH_MS = 45000;    /* 配布対象とみなす新しさ（元サーバーと同じ） */
+var VER = 1;
+var BASE = "teremi-ito/v1/main";
+
+/* ================= ユーティリティ ================= */
+function $(id){ return document.getElementById(id); }
+function rid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+function escapeHtml(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function nameKey(s){ return String(s||"").replace(/\s+/g,""); }
+/* 表示名ガード：表示は必ずこの関数を通す。制御文字を除き、長さを丸める。
+   名前は本人が入力したものだけを使い、端末やアカウントからの自動入力は一切しない。 */
+function safeName(s){
+  var t = String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g,"").slice(0,20);
+  return t === "" ? "ななし" : t;
+}
+function hasDigitsIn(s){ return /[0-9０-９]/.test(s); }
+function hasKanjiNumIn(s){
+  if (hasDigitsIn(s)) return false;
+  return /百|[二三四五六七八九]十|十(?!分)|[一二三四五六七八九]千|千(?=[一二三四五六七八九十百])/.test(s);
+}
+function formatDuration(ms){
+  var totalSec = Math.max(0, Math.round(ms/1000));
+  var h = Math.floor(totalSec/3600), m = Math.floor((totalSec%3600)/60), s = totalSec%60;
+  var mm = h > 0 ? String(m).padStart(2,"0") : String(m);
+  var ss = String(s).padStart(2,"0");
+  return h > 0 ? h+":"+mm+":"+ss : mm+":"+ss;
+}
+function formatTime(ms){ var d = new Date(ms); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+function shuffledNumbers(count){
+  var pool = []; for (var i=1;i<=100;i++) pool.push(i);
+  for (var j=pool.length-1;j>0;j--){ var k = Math.floor(Math.random()*(j+1)); var t = pool[j]; pool[j]=pool[k]; pool[k]=t; }
+  return pool.slice(0,count);
+}
+
+/* ================= ローカル保存（元の ito と同じ用途だけ） ================= */
+var LS_SOUND="ito-sound", LS_VIBRATE="ito-vibrate", LS_MEMO="ito-memo", LS_DRAFTS="ito-drafts", LS_STATS="ito-stats", LS_HAND="ito2-hand";
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+function emptyStats(){ return {games:0,clears:0,overs:0,rounds:0,roundSuccess:0,countedRounds:[],countedGames:[],playedGames:[]}; }
+function loadStats(){
+  try{
+    var raw = lsGet(LS_STATS); if(!raw) return emptyStats();
+    var rec = JSON.parse(raw); if(typeof rec!=="object"||!rec) return emptyStats();
+    var num = function(v){ return (typeof v==="number"&&isFinite(v)&&v>=0)?Math.floor(v):0; };
+    var keys = function(v){ return Array.isArray(v)?v.filter(function(x){return typeof x==="string";}).slice(-300):[]; };
+    return {games:num(rec.games),clears:num(rec.clears),overs:num(rec.overs),rounds:num(rec.rounds),roundSuccess:num(rec.roundSuccess),countedRounds:keys(rec.countedRounds),countedGames:keys(rec.countedGames),playedGames:keys(rec.playedGames)};
+  }catch(e){ return emptyStats(); }
+}
+var statsStore = loadStats();
+function loadDraft(round, handId){
+  try{
+    var raw = lsGet(LS_DRAFTS); if(!raw) return "";
+    var rec = JSON.parse(raw);
+    if(typeof rec!=="object"||!rec||rec.round!==round||typeof rec.drafts!=="object"||!rec.drafts) return "";
+    var v = rec.drafts[String(handId)]; return typeof v==="string"?v:"";
+  }catch(e){ return ""; }
+}
+function storeDraft(round, handId, text){
+  try{
+    var drafts = {}; var raw = lsGet(LS_DRAFTS);
+    if(raw){ var rec = JSON.parse(raw); if(rec&&rec.round===round&&rec.drafts&&typeof rec.drafts==="object") drafts = Object.assign({}, rec.drafts); }
+    if(text==="") delete drafts[String(handId)]; else drafts[String(handId)] = text;
+    lsSet(LS_DRAFTS, JSON.stringify({round:round, drafts:drafts}));
+  }catch(e){}
+}
+function loadMemo(round, validIds){
+  try{
+    var raw = lsGet(LS_MEMO); if(!raw) return [];
+    var rec = JSON.parse(raw);
+    if(typeof rec!=="object"||!rec||rec.round!==round||!Array.isArray(rec.ids)) return [];
+    return rec.ids.filter(function(id){ return typeof id==="number"&&validIds.indexOf(id)>=0; });
+  }catch(e){ return []; }
+}
+function storeHand(gameKey, round, map){ lsSet(LS_HAND, JSON.stringify({gameKey:gameKey, round:round, map:map})); }
+function loadHand(gameKey, round){
+  try{
+    var raw = lsGet(LS_HAND); if(!raw) return null;
+    var rec = JSON.parse(raw);
+    if(!rec||rec.gameKey!==gameKey||rec.round!==round||typeof rec.map!=="object"||!rec.map) return null;
+    var out = {}; Object.keys(rec.map).forEach(function(k){ var v = rec.map[k]; if(typeof v==="number"&&v>=1&&v<=100) out[k]=v; });
+    return out;
+  }catch(e){ return null; }
+}
+
+/* ================= 自分と共有状態 ================= */
+var me = { id: rid(), name: "", joinTs: Date.now() };
+var entered = false, enterPending = false, autoLeftNotice = false;
+var G = null;              /* 共有状態（サーバー版の getState 相当。数字は結果フェーズ以外 null） */
+var GStamp = 0, stateReceived = false;
+var presence = {};         /* id -> {name, ts, joinTs} */
+var myNumbers = {};        /* handId -> number（自分の数字だけ。同期には載せない） */
+var knownNumbers = null;   /* ドライバ用：{gameKey, round, map} 配った/集めた数字 */
+var revealMap = {};        /* ドライバ用：round -> {handId: number} */
+var myRevealSentKey = "";
+var memo = [], memoRound = -1;
+var draftsLocal = {};      /* handId -> 入力中テキスト（再描画で消えないように保持） */
+var noticeMsg = "", noticeTimer = null;
+var soundOn = lsGet(LS_SOUND) !== "off";
+var vibrateOn = lsGet(LS_VIBRATE) !== "off";
+var confirmState = {};     /* 2タップ確認の武装状態 key -> timeout id */
+
+function themePool(){ return DEFAULT_THEMES.concat((G?G.customThemes:[]).map(function(t){ return t.text; })); }
+function myPlayer(){ return G ? G.players.find(function(p){ return p.id===me.id; }) || null : null; }
+function myHands(){ return G ? G.hands.filter(function(h){ return h.ownerId===me.id; }).sort(function(a,b){ return (myNumbers[a.handId]||999)-(myNumbers[b.handId]||999); }) : []; }
+function presenceAlive(id){ var pr = presence[id]; return !!pr && (Date.now()-pr.ts) < ONLINE_MS; }
+function presenceSeen(id){ var pr = presence[id]; return pr ? pr.ts : 0; }
+function isOnlinePlayer(p){ return p.id===me.id ? true : presenceAlive(p.id); }
+function driverId(){
+  if(!G) return null;
+  var alive = G.players.filter(function(p){ return p.id===me.id || presenceAlive(p.id); });
+  if(!alive.length) return null;
+  alive.sort(function(a,b){ return a.joinTs-b.joinTs; });
+  return alive[0].id;
+}
+function amDriver(){ return !!G && driverId() === me.id; }
+function showNotice(msg){
+  noticeMsg = msg;
+  var el = $("notice-box"); if(el){ el.textContent = msg; el.classList.remove("hidden"); }
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(function(){ noticeMsg=""; var e2=$("notice-box"); if(e2) e2.classList.add("hidden"); }, 5000);
+}
+function armConfirm(key){
+  if(confirmState[key]){ clearTimeout(confirmState[key]); delete confirmState[key]; render(); return true; }
+  confirmState[key] = setTimeout(function(){ delete confirmState[key]; render(); }, 3000);
+  render(); return false;
+}
+
+/* ================= 効果音・バイブ（元の ito と同じ鳴らし方） ================= */
+var audioCtx = null, prevSnap = null;
+function tone(freq, delay, dur, type){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    var ac = audioCtx; if(ac.state==="suspended") ac.resume();
+    var osc = ac.createOscillator(), gain = ac.createGain();
+    var t0 = ac.currentTime + delay;
+    osc.type = type || "sine"; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.09, t0+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(t0); osc.stop(t0+dur+0.05);
+  }catch(e){}
+}
+function buzz(pattern){ if(!vibrateOn) return; try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){} }
+function snapshotOf(){
+  if(!G || !entered) return null;
+  var mine = myHands();
+  var myUnplayed = mine.filter(function(c){ return !c.played; }).length;
+  var othersExprs = G.hands.filter(function(e){ return !mine.some(function(c){ return c.handId===e.handId; }); });
+  return {
+    phase: G.phase, round: G.round, theme: G.theme, tableCount: G.hands.filter(function(h){ return h.played; }).length,
+    readyCount: G.players.filter(function(p){ return p.ready; }).length,
+    exprDone: G.hands.filter(function(h){ return h.expression.trim()!==""; }).length,
+    exprTotal: G.hands.length, playerCount: G.players.length,
+    onlyMine: G.phase==="play" && myUnplayed>0 && (G.hands.length - G.hands.filter(function(h){ return h.played; }).length === myUnplayed),
+    lastBlocker: G.phase==="express" && mine.length>0 && !(myPlayer()||{}).ready && G.hands.length>0 &&
+      G.hands.every(function(h){ return h.expression.trim()!==""; }) &&
+      G.players.filter(function(p){ return p.id!==me.id && G.hands.some(function(h){ return h.ownerId===p.id; }); }).every(function(p){ return p.ready; }),
+    onlyWriter: G.phase==="express" && mine.length>0 && mine.some(function(c){ return (c.expression||"").trim()===""; }) &&
+      othersExprs.length>0 && othersExprs.every(function(e){ return e.expression.trim()!==""; })
+  };
+}
+function playCues(){
+  var data = snapshotOf(); if(!data) { prevSnap = null; return; }
+  var p = prevSnap; prevSnap = data;
+  if(!p) return;
+  if(p.phase!=="express" && data.phase==="express"){ tone(587,0,0.12,"triangle"); tone(880,0.1,0.16,"triangle"); return; }
+  if(p.round!==data.round) return;
+  if(p.phase!=="result" && data.phase==="result"){
+    if(G.finished==="clear"){ [523,659,784,1047].forEach(function(f,i){ tone(f,i*0.11,0.22,"triangle"); }); buzz([60,60,120]); }
+    else if(G.finished==="gameover"){ [392,330,262,196].forEach(function(f,i){ tone(f,i*0.13,0.24,"triangle"); }); buzz([120,60,200]); }
+    else if(G.result==="success"){ [523,659,784].forEach(function(f,i){ tone(f,i*0.09,0.18,"triangle"); }); buzz(60); }
+    else { [330,262].forEach(function(f,i){ tone(f,i*0.12,0.22,"triangle"); }); buzz([90,50,90]); }
+  } else if(p.phase==="express" && data.phase==="play"){ tone(659,0,0.14,"triangle"); tone(880,0.1,0.18,"triangle"); }
+  else if(p.phase==="express" && data.phase==="express" && p.theme!=="" && data.theme!=="" && p.theme!==data.theme){ tone(880,0,0.1,"triangle"); tone(587,0.09,0.14,"triangle"); buzz(50); }
+  else if(p.phase==="express" && data.phase==="express" && data.onlyWriter && !p.onlyWriter){ tone(587,0,0.12,"triangle"); tone(740,0.1,0.16,"triangle"); buzz(50); }
+  else if(p.phase==="express" && data.phase==="express" && data.lastBlocker && !p.lastBlocker){ tone(740,0,0.12,"triangle"); tone(988,0.1,0.16,"triangle"); buzz(60); }
+  else if(p.phase==="express" && data.phase==="express" && data.readyCount > p.readyCount){ tone(740,0,0.09,"triangle"); }
+  else if(p.phase==="express" && data.phase==="express" && p.exprTotal>0 && p.exprDone<p.exprTotal && data.exprTotal>0 && data.exprDone===data.exprTotal){ tone(784,0,0.1,"triangle"); tone(988,0.09,0.14,"triangle"); }
+  else if(data.phase==="play" && data.onlyMine && !p.onlyMine){ tone(740,0,0.12,"triangle"); tone(988,0.1,0.16,"triangle"); buzz(80); }
+  else if(data.phase==="play" && data.tableCount > p.tableCount){ tone(520,0,0.09); }
+  else if(data.playerCount < p.playerCount && myPlayer()){ tone(520,0,0.09,"triangle"); tone(392,0.08,0.13,"triangle"); }
+  else if(data.playerCount > p.playerCount){ tone(660,0,0.09,"triangle"); }
+}
+/* 画面スリープ防止（元の ito と同じ：対戦中は WakeLock） */
+var wakeLock = null;
+function syncWakeLock(){
+  var want = entered && G && G.phase!=="lobby";
+  if(want && navigator.wakeLock && !wakeLock){
+    navigator.wakeLock.request("screen").then(function(l){ wakeLock = l; l.addEventListener("release", function(){ wakeLock = null; }); }).catch(function(){});
+  } else if(!want && wakeLock){ wakeLock.release().catch(function(){}); wakeLock = null; }
+}
+document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible") syncWakeLock(); });
+</script>
+<script>
+"use strict";
+/* ================= ゲームロジック（元サーバーの移植・ドライバが適用） ================= */
+function freshGame(customThemes, themeSeq){
+  return {
+    phase:"lobby", theme:"", level:1, lives:START_LIVES, round:0, rerolls:0,
+    result:null, finished:null, startedAtMs:null, finishedAtMs:null,
+    customThemes: customThemes || [], themeSeq: themeSeq || 0, handSeq: 0,
+    history: [], historyTotal: 0, historySuccess: 0,
+    players: [], hands: []
+  };
+}
+function tableHands(){ return G.hands.filter(function(h){ return h.played; }).sort(function(a,b){ return (a.playOrder||0)-(b.playOrder||0) || a.handId-b.handId; }); }
+function holders(){ var seen = {}; return G.players.filter(function(p){ return G.hands.some(function(h){ return h.ownerId===p.id; }); }); }
+
+function pickTheme(){
+  var pool = themePool();
+  var used = {}; G.history.forEach(function(h){ used[h.theme]=1; }); if(G.theme) used[G.theme]=1;
+  var fresh = pool.filter(function(t){ return !used[t]; });
+  if(!fresh.length) fresh = pool.filter(function(t){ return t!==G.theme; });
+  if(!fresh.length) fresh = pool;
+  return fresh[Math.floor(Math.random()*fresh.length)] || DEFAULT_THEMES[0];
+}
+function dealRound(level, lives){
+  var now = Date.now();
+  var all = G.players.slice();
+  var freshP = all.filter(function(p){ return p.id===me.id || (now - presenceSeen(p.id) < DEAL_FRESH_MS && presenceSeen(p.id)>0); });
+  var targets = freshP.length ? freshP : all;
+  if(targets.length * level > 100) return "人数が多すぎてカードが足りないよ。何人か退出してから始めてね";
+  var theme = pickTheme();
+  var numbers = shuffledNumbers(targets.length * level);
+  var round = G.round + 1;
+  var hands = [], idx = 0, dealMap = {};
+  targets.forEach(function(p){
+    for(var k=0;k<level;k++){
+      var handId = ++G.handSeq;
+      var num = numbers[idx++];
+      hands.push({ handId:handId, ownerId:p.id, ownerName:p.name, expression:"", played:false, playOrder:null, number:null });
+      if(!dealMap[p.id]) dealMap[p.id] = [];
+      dealMap[p.id].push({ handId:handId, number:num });
+    }
+  });
+  G.hands = hands;
+  G.players.forEach(function(p){ p.ready = false; });
+  G.phase = "express"; G.theme = theme; G.level = level; G.lives = lives; G.round = round;
+  G.rerolls = 0; G.result = null; G.finished = null;
+  /* 配布：数字は各プレイヤー専用トピックにだけ送る（共有状態には載せない） */
+  var gameKey = String(G.startedAtMs || 0);
+  knownNumbers = { gameKey:gameKey, round:round, map:{} };
+  Object.keys(dealMap).forEach(function(pid){
+    var map = {};
+    dealMap[pid].forEach(function(d){ map[d.handId]=d.number; knownNumbers.map[d.handId]=d.number; });
+    if(pid === me.id){ applyMyDeal(gameKey, round, map); }
+    else pub(BASE+"/deal/"+pid, { gameKey:gameKey, round:round, map:map }, true);
+  });
+  return null;
+}
+function applyMyDeal(gameKey, round, map){
+  if(!G || String(G.startedAtMs||0)!==String(gameKey) || G.round!==round) return;
+  var mine = {}; var has = false;
+  Object.keys(map).forEach(function(k){ if(G.hands.some(function(h){ return h.handId===+k && h.ownerId===me.id; })){ mine[k]=map[k]; has=true; } });
+  if(!has) return;
+  myNumbers = mine;
+  storeHand(String(gameKey), round, mine);
+  render();
+}
+function judgeRound(collected){
+  var ordered = tableHands();
+  var success = ordered.every(function(h,i){ return i===0 || collected[h.handId] > collected[ordered[i-1].handId]; });
+  ordered.forEach(function(h){ h.number = collected[h.handId]; });
+  G.history.push({ round:G.round, theme:G.theme, level:G.level, result: success?"success":"fail",
+    numbers: ordered.map(function(h){ return collected[h.handId]; }), atMs: Date.now() });
+  G.historyTotal += 1; if(success) G.historySuccess += 1;
+  var level = G.level, lives = G.lives, finished = null;
+  if(success){ if(level >= MAX_LEVEL) finished = "clear"; else level += 1; }
+  else { lives -= 1; if(lives <= 0) finished = "gameover"; }
+  G.phase = "result"; G.result = success ? "success" : "fail";
+  G.level = level; G.lives = lives; G.finished = finished;
+  G.finishedAtMs = finished ? Date.now() : null;
+}
+function tryJudge(){
+  if(!G || G.phase!=="play" || !amDriver()) return;
+  var played = tableHands();
+  if(!played.length || played.length !== G.hands.length) return;
+  var gameKey = String(G.startedAtMs||0);
+  var collected = {};
+  if(knownNumbers && knownNumbers.gameKey===gameKey && knownNumbers.round===G.round) Object.assign(collected, knownNumbers.map);
+  var rm = revealMap[String(G.startedAtMs||0)+":"+G.round] || {};
+  Object.keys(rm).forEach(function(k){ collected[k]=rm[k]; });
+  var complete = played.every(function(h){ return typeof collected[h.handId]==="number"; });
+  if(complete){ judgeRound(collected); publishState(); render(); }
+}
+function repairAfterRemoval(){
+  if(!G || G.phase==="lobby") return;
+  if(G.players.length===0){ resetRoomToFresh(); return; }
+  if(G.phase==="result") return;
+  if(G.hands.length===0){ backToLobbyState(); return; }
+  if(G.phase==="express"){
+    var hs = holders();
+    if(hs.length && hs.every(function(p){ return p.ready; })){ G.phase = "play"; }
+  } else if(G.phase==="play"){
+    if(G.hands.every(function(h){ return h.played; })) tryJudge();
+  }
+}
+function backToLobbyState(){
+  G.hands = []; G.phase = "lobby"; G.theme = ""; G.level = 1; G.lives = START_LIVES;
+  G.result = null; G.finished = null; G.startedAtMs = null; G.finishedAtMs = null;
+  G.players.forEach(function(p){ p.ready = false; });
+}
+function resetRoomToFresh(){
+  var ct = G ? G.customThemes : [], ts = G ? G.themeSeq : 0;
+  var keepPlayers = [];
+  G = freshGame(ct, ts); G.players = keepPlayers;
+}
+function cleanupStale(){
+  if(!G || !amDriver()) return false;
+  var now = Date.now(), changed = false;
+  var stale = G.players.filter(function(p){ return p.id!==me.id && presenceSeen(p.id)>0 && (now - presenceSeen(p.id) > STALE_MS); });
+  /* プレゼンスが一度も届いていない参加者（参加直後の切断など）も、参加から2分経てば掃除する */
+  stale = stale.concat(G.players.filter(function(p){ return p.id!==me.id && presenceSeen(p.id)===0 && (now - (p.joinTs||now) > STALE_MS) && stale.indexOf(p)<0; }));
+  if(!stale.length) return false;
+  stale.forEach(function(p){
+    if(G.phase!=="result") G.hands = G.hands.filter(function(h){ return h.ownerId!==p.id; });
+    G.players = G.players.filter(function(x){ return x.id!==p.id; });
+    pub(BASE+"/player/"+p.id, null, true);
+    pub(BASE+"/deal/"+p.id, null, true);
+    delete presence[p.id];
+    changed = true;
+  });
+  if(changed){ repairAfterRemoval(); }
+  return changed;
+}
+function validateExpression(text){
+  if(hasDigitsIn(text)) return "数字そのものは書けないよ。大きさだけ伝える表現にしてね";
+  if(hasKanjiNumIn(text)) return "漢数字で数字そのものを言うのもなしだよ。大きさだけ伝える表現にしてね";
+  return null;
+}
+/* アクション適用（ドライバ側）。エラー文字列か null を返す。元のサーバーと同じ検証。 */
+function applyAction(act){
+  var kind = act.kind;
+  if(!G){
+    if(kind==="enter"){
+      G = freshGame([], 0);
+      G.players.push({ id:act.playerId, name:safeName(act.name), ready:false, joinTs: act.joinTs || Date.now() });
+      return null;
+    }
+    return "まだ部屋ができていません。先に参加してください";
+  }
+  var meP = G.players.find(function(p){ return p.id===act.playerId; });
+  switch(kind){
+    case "enter": {
+      var already = G.players.some(function(p){ return p.id===act.playerId; });
+      if(!already){
+        if(G.players.some(function(p){ return nameKey(p.name)===nameKey(act.name); })) return "その名前はもう使われてるよ。別の名前にしてね";
+        /* 空室（全員が自動退出済み）なら掃除してから入り直す */
+        var allStale = G.players.length>0 && G.players.every(function(p){ return p.id!==act.playerId && (Date.now()-Math.max(presenceSeen(p.id), p.joinTs||0) > STALE_MS); });
+        if(allStale){ var ct = G.customThemes, ts = G.themeSeq; G = freshGame(ct, ts); }
+        G.players.push({ id:act.playerId, name:safeName(act.name), ready:false, joinTs: act.joinTs || Date.now() });
+      }
+      return null;
+    }
+    case "rename": {
+      if(!meP) return "プレイヤーが見つかりません";
+      var nm = safeName(String(act.name||"").trim());
+      if(!nm || nm==="ななし") return "名前を入れてね";
+      if(G.players.some(function(p){ return p.id!==act.playerId && nameKey(p.name)===nameKey(nm); })) return "その名前はもう使われてるよ。別の名前にしてね";
+      meP.name = nm;
+      G.hands.forEach(function(h){ if(h.ownerId===act.playerId) h.ownerName = nm; });
+      return null;
+    }
+    case "leave": {
+      if(!meP) return "プレイヤーが見つかりません";
+      if(G.phase!=="result") G.hands = G.hands.filter(function(h){ return h.ownerId!==act.playerId; });
+      G.players = G.players.filter(function(p){ return p.id!==act.playerId; });
+      repairAfterRemoval();
+      return null;
+    }
+    case "startGame": {
+      if(G.phase!=="lobby") return "すでにゲームが始まっています";
+      G.history = []; G.historyTotal = 0; G.historySuccess = 0; G.round = 0;
+      G.startedAtMs = Date.now(); G.finishedAtMs = null;
+      return dealRound(1, START_LIVES);
+    }
+    case "setExpression": {
+      if(!meP) return "プレイヤーが見つかりません";
+      if(G.phase!=="express") return "今は表現を書くフェーズではありません";
+      var hand = G.hands.find(function(h){ return h.handId===act.handId; });
+      if(!hand || hand.ownerId!==act.playerId) return "自分のカードではありません";
+      var text = String(act.text||"").trim().slice(0,60);
+      var ve = validateExpression(text); if(ve) return ve;
+      hand.expression = text;
+      if(meP.ready) meP.ready = false;
+      return null;
+    }
+    case "setReady": {
+      if(!meP) return "プレイヤーが見つかりません";
+      if(G.phase!=="express") return "今は表現フェーズではありません";
+      if(act.ready){
+        var mine = G.hands.filter(function(h){ return h.ownerId===act.playerId; });
+        if(mine.length && mine.some(function(h){ return h.expression.trim()===""; })) return "表現が空のカードがあるよ。全部のカードに表現を決めてから準備OKしてね";
+      }
+      meP.ready = !!act.ready;
+      var hs = holders();
+      if(hs.length && hs.every(function(p){ return p.ready; })) G.phase = "play";
+      return null;
+    }
+    case "playCard": {
+      if(!meP) return "プレイヤーが見つかりません";
+      if(G.phase!=="play") return "今はカードを出すフェーズではありません";
+      var h2 = G.hands.find(function(h){ return h.handId===act.handId; });
+      if(!h2 || h2.ownerId!==act.playerId) return "自分のカードではありません";
+      if(h2.played) return "そのカードはもう出しています";
+      h2.played = true;
+      h2.playOrder = G.hands.filter(function(h){ return h.played; }).length;
+      return null; /* 判定は tryJudge（数字の開示がそろってから） */
+    }
+    case "backToLobby": {
+      if(G.phase==="lobby") return "すでにロビーにいます";
+      backToLobbyState();
+      return null;
+    }
+    case "nextRound": {
+      if(G.phase!=="result") return "今は結果フェーズではありません";
+      if(G.round !== act.round) return "すでに次のラウンドに進んでいます";
+      if(G.finished){ backToLobbyState(); return null; }
+      return dealRound(G.level, G.lives);
+    }
+    case "restartGame": {
+      if(G.phase!=="result" || !G.finished) return "今は最初から始められません";
+      G.history = []; G.historyTotal = 0; G.historySuccess = 0; G.round = 0;
+      G.startedAtMs = Date.now(); G.finishedAtMs = null;
+      return dealRound(1, START_LIVES);
+    }
+    case "rerollTheme": {
+      if(G.phase!=="express") return "お題を引き直せるのは表現フェーズだけです";
+      if(G.rerolls >= MAX_REROLLS) return "このラウンドの引き直しはもう使えないよ";
+      G.theme = pickTheme();
+      G.rerolls += 1;
+      G.hands.forEach(function(h){ h.expression = ""; });
+      G.players.forEach(function(p){ p.ready = false; });
+      return null;
+    }
+    case "addTheme": {
+      var tt = String(act.text||"").replace(/\s+/g," ").trim().slice(0,40);
+      if(!tt) return "お題を入れてね";
+      if(themePool().some(function(t){ return nameKey(t)===nameKey(tt); })) return "そのお題はもうあるよ";
+      G.customThemes.push({ id: ++G.themeSeq, text: tt });
+      return null;
+    }
+    case "deleteTheme": {
+      G.customThemes = G.customThemes.filter(function(t){ return t.id!==act.themeId; });
+      return null;
+    }
+  }
+  return "不明な操作です";
+}
+/* 端末の通算記録（元の ito と同じ数え方） */
+function countStats(){
+  if(!G || G.phase!=="result" || G.startedAtMs===null) return;
+  var gameKey = String(G.startedAtMs), roundKey = gameKey+":"+G.round;
+  var participated = myHands().length>0 || Object.keys(myNumbers).length>0;
+  var changed = false;
+  if(participated && statsStore.countedRounds.indexOf(roundKey)<0){
+    statsStore.countedRounds = statsStore.countedRounds.concat([roundKey]).slice(-300);
+    if(statsStore.playedGames.indexOf(gameKey)<0) statsStore.playedGames = statsStore.playedGames.concat([gameKey]).slice(-300);
+    statsStore.rounds += 1;
+    if(G.result==="success") statsStore.roundSuccess += 1;
+    changed = true;
+  }
+  if(G.finished && statsStore.countedGames.indexOf(gameKey)<0 && (participated || statsStore.playedGames.indexOf(gameKey)>=0)){
+    statsStore.countedGames = statsStore.countedGames.concat([gameKey]).slice(-300);
+    statsStore.games += 1;
+    if(G.finished==="clear") statsStore.clears += 1; else statsStore.overs += 1;
+    changed = true;
+  }
+  if(changed) lsSet(LS_STATS, JSON.stringify(statsStore));
+}
+</script>
+<script>
+"use strict";
+/* ================= MQTT（あいうえバトルと同じ方式） ================= */
+var client = null, connected = false;
+function setNet(txt, cls){ $("net-txt").textContent = txt; $("net-dot").className = "netdot "+cls; }
+function touchUpdated(){
+  var d = new Date(), p = function(n){ return (n<10?"0":"")+n; };
+  $("net-updated").textContent = "最終更新 " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function pub(topic, obj, retain){
+  if(!client || !connected) return;
+  try{ client.publish(topic, obj===null ? "" : JSON.stringify(obj), { qos:1, retain: !!retain }); }catch(e){}
+}
+function connectMQTT(){
+  if(typeof mqtt === "undefined"){ setNet("接続の準備中…","wait"); setTimeout(connectMQTT, 3000); return; }
+  var opts = { clientId: "ito2-"+me.id+"-"+rid(), clean:true, reconnectPeriod:3000, connectTimeout:8000 };
+  try{ client = mqtt.connect("wss://broker.emqx.io:8084/mqtt", opts); }catch(e){ fallbackMQTT(); return; }
+  var fell = false;
+  client.on("connect", function(){
+    connected = true; setNet("みんなとつながってるよ","on");
+    client.subscribe(BASE+"/state",{qos:1});
+    client.subscribe(BASE+"/player/+",{qos:1});
+    client.subscribe(BASE+"/act",{qos:1});
+    client.subscribe(BASE+"/err/"+me.id,{qos:1});
+    client.subscribe(BASE+"/deal/"+me.id,{qos:1});
+    client.subscribe(BASE+"/reveal/+",{qos:1});
+    if(entered) publishPresence();
+    /* 接続前に自分が作った部屋がある場合は、つながった時点で公開し直す */
+    if(entered && G && myPlayer() && amDriver()) publishState();
+    render();
+  });
+  client.on("error", function(){ if(!connected && !fell){ fell = true; fallbackMQTT(); } });
+  client.on("close", function(){ if(connected){ connected=false; setNet("再接続中…","wait"); } });
+  client.on("message", onMessage);
+}
+function fallbackMQTT(){
+  try{ if(client) client.end(true); }catch(e){}
+  var opts = { clientId: "ito2-"+me.id+"-"+rid(), clean:true, reconnectPeriod:3000, connectTimeout:8000 };
+  client = mqtt.connect("wss://test.mosquitto.org:8081/mqtt", opts);
+  client.on("connect", function(){
+    connected = true; setNet("みんなとつながってるよ（予備回線）","on");
+    client.subscribe(BASE+"/state",{qos:1});
+    client.subscribe(BASE+"/player/+",{qos:1});
+    client.subscribe(BASE+"/act",{qos:1});
+    client.subscribe(BASE+"/err/"+me.id,{qos:1});
+    client.subscribe(BASE+"/deal/"+me.id,{qos:1});
+    client.subscribe(BASE+"/reveal/+",{qos:1});
+    if(entered) publishPresence();
+    render();
+  });
+  client.on("close", function(){ if(connected){ connected=false; setNet("再接続中…","wait"); } });
+  client.on("message", onMessage);
+}
+function publishPresence(){
+  if(!entered || !me.name) return;
+  presence[me.id] = { name: me.name, ts: Date.now(), joinTs: me.joinTs };
+  pub(BASE+"/player/"+me.id, presence[me.id], true);
+}
+function publishState(){
+  if(!G) return;
+  GStamp = Math.max(Date.now(), GStamp+1);
+  pub(BASE+"/state", { state:G, stamp:GStamp, stampBy:me.id, ver:VER }, true);
+  touchUpdated();
+}
+function sendError(playerId, msg){
+  if(playerId===me.id){ showNotice(msg); return; }
+  pub(BASE+"/err/"+playerId, { msg:msg }, false);
+}
+function sendAction(kind, payload){
+  var act = { kind:kind, playerId:me.id, name:me.name, joinTs:me.joinTs, ts:Date.now() };
+  if(payload) Object.keys(payload).forEach(function(k){ act[k]=payload[k]; });
+  if(amDriver() || (kind==="enter" && !G)){
+    var err = applyAction(act);
+    if(err) showNotice(err);
+    else if(G) publishState();
+    afterLocalChange();
+    return;
+  }
+  act.to = driverId();
+  if(!act.to){
+    if(kind==="enter"){
+      var err2 = applyAction(act);
+      if(err2) showNotice(err2);
+      else if(G) publishState();
+      afterLocalChange();
+      return;
+    }
+    showNotice("部屋の応答がありません。少し待ってからもう一度試してください");
+    return;
+  }
+  pub(BASE+"/act", act, false);
+}
+function sanitizeState(d){
+  if(!d || typeof d!=="object") return null;
+  if(["lobby","express","play","result"].indexOf(d.phase)<0) return null;
+  if(!Array.isArray(d.players) || !Array.isArray(d.hands)) return null;
+  var players = [];
+  d.players.slice(0,40).forEach(function(p){
+    if(!p || typeof p.id!=="string") return;
+    players.push({ id:p.id.slice(0,40), name:safeName(p.name), ready:!!p.ready, joinTs:(typeof p.joinTs==="number"?p.joinTs:Date.now()) });
+  });
+  var hands = [];
+  d.hands.slice(0,200).forEach(function(h){
+    if(!h || typeof h.handId!=="number") return;
+    hands.push({ handId:h.handId, ownerId:String(h.ownerId||"").slice(0,40), ownerName:safeName(h.ownerName),
+      expression:String(h.expression||"").slice(0,60), played:!!h.played,
+      playOrder:(typeof h.playOrder==="number"?h.playOrder:null),
+      number:(d.phase==="result" && typeof h.number==="number") ? h.number : null });
+  });
+  var customThemes = [];
+  if(Array.isArray(d.customThemes)) d.customThemes.slice(0,100).forEach(function(t){
+    if(t && typeof t.id==="number") customThemes.push({ id:t.id, text:String(t.text||"").slice(0,40) });
+  });
+  var history = [];
+  if(Array.isArray(d.history)) d.history.slice(-30).forEach(function(h){
+    if(!h) return;
+    history.push({ round:(+h.round)||0, theme:String(h.theme||"").slice(0,40), level:(+h.level)||1,
+      result: h.result==="success"?"success":"fail",
+      numbers: Array.isArray(h.numbers)?h.numbers.filter(function(n){ return typeof n==="number"; }):[],
+      atMs:(+h.atMs)||0 });
+  });
+  return {
+    phase:d.phase, theme:String(d.theme||"").slice(0,40),
+    level: Math.max(1,Math.min(3,(+d.level)||1)), lives: Math.max(0,Math.min(3,(+d.lives)||0)),
+    round:(+d.round)||0, rerolls: Math.max(0,(+d.rerolls)||0),
+    result: d.result==="success"||d.result==="fail" ? d.result : null,
+    finished: d.finished==="clear"||d.finished==="gameover" ? d.finished : null,
+    startedAtMs:(typeof d.startedAtMs==="number"?d.startedAtMs:null),
+    finishedAtMs:(typeof d.finishedAtMs==="number"?d.finishedAtMs:null),
+    customThemes:customThemes, themeSeq:(+d.themeSeq)||0, handSeq:(+d.handSeq)||0,
+    history:history, historyTotal:(+d.historyTotal)||0, historySuccess:(+d.historySuccess)||0,
+    players:players, hands:hands
+  };
+}
+function onMessage(topic, payload){
+  var txt = payload.toString(); if(!txt) return;
+  var data; try{ data = JSON.parse(txt); }catch(e){ return; }
+  if(topic === BASE+"/state"){
+    if(!data || typeof data.stamp!=="number") return;
+    updateWarn(data);
+    var cs = data.stamp;
+    if(cs > Date.now()+60000) cs = Date.now();
+    if(cs && GStamp){
+      if(cs < GStamp) return;
+      if(cs === GStamp && G) return;
+    }
+    var clean = sanitizeState(data.state); if(!clean) return;
+    GStamp = cs || data.stamp;
+    G = clean; stateReceived = true;
+    afterAdopt();
+    return;
+  }
+  if(topic.indexOf(BASE+"/player/")===0){
+    if(!data || typeof data.ts!=="number") return;
+    var pid = topic.slice((BASE+"/player/").length);
+    var old = presence[pid];
+    if(old && data.ts < old.ts) return;
+    presence[pid] = { name: safeName(data.name), ts: data.ts, joinTs: (typeof data.joinTs==="number"?data.joinTs:data.ts) };
+    render();
+    return;
+  }
+  if(topic === BASE+"/act"){
+    if(!data || data.to!==me.id || !amDriver()) return;
+    var err = applyAction(data);
+    if(err) sendError(data.playerId, err);
+    else if(G) publishState();
+    afterLocalChange();
+    return;
+  }
+  if(topic === BASE+"/err/"+me.id){
+    if(data && data.msg) showNotice(String(data.msg).slice(0,200));
+    return;
+  }
+  if(topic === BASE+"/deal/"+me.id){
+    if(data && data.map && typeof data.map==="object"){
+      var map = {};
+      Object.keys(data.map).forEach(function(k){ var v = data.map[k]; if(typeof v==="number"&&v>=1&&v<=100) map[k]=v; });
+      lastDeal = { gameKey:String(data.gameKey||""), round:(+data.round)||0, map:map };
+      applyMyDeal(lastDeal.gameKey, lastDeal.round, map);
+    }
+    return;
+  }
+  if(topic.indexOf(BASE+"/reveal/")===0){
+    if(data && typeof data.round==="number" && data.map && typeof data.map==="object"){
+      var rkey = String(data.gameKey||"") + ":" + data.round;
+      var rm = revealMap[rkey] || (revealMap[rkey] = {});
+      Object.keys(data.map).forEach(function(k){ var v = data.map[k]; if(typeof v==="number"&&v>=1&&v<=100) rm[k]=v; });
+      tryJudge();
+    }
+    return;
+  }
+}
+function updateWarn(data){
+  var el = $("warn-banner"); if(!el) return;
+  if(typeof data.ver==="number" && data.ver !== VER){
+    el.textContent = "⚠️ 違うバージョンの ito を開いている人が混ざっているみたい。全員このページを開き直してから遊んでね";
+    el.classList.remove("hidden");
+  } else el.classList.add("hidden");
+}
+/* 状態を取り込んだあとの共通処理 */
+function afterAdopt(){
+  touchUpdated();
+  /* 自分が参加者から消えていたら自動退出として入室画面へ */
+  if(entered && G && !myPlayer()){
+    entered = false; enterPending = false; autoLeftNotice = true;
+    myNumbers = {}; lsDel(LS_HAND);
+    pub(BASE+"/player/"+me.id, null, true);
+    showEntry();
+  }
+  if(!entered && enterPending && G && myPlayer()){
+    enterPending = false; entered = true;
+    me.name = myPlayer().name;
+    publishPresence();
+    showGame();
+  }
+  restoreMyNumbers();
+  maybePublishReveal();
+  countStats();
+  playCues();
+  syncWakeLock();
+  tryJudge();
+  render();
+}
+function afterLocalChange(){
+  if(G){
+    if(entered && !myPlayer()){ /* 自分で退出した直後などは呼び出し側で処理 */ }
+    if(!entered && enterPending && myPlayer()){
+      enterPending = false; entered = true;
+      publishPresence();
+      showGame();
+    }
+    if(!entered && !enterPending && myPlayer() && pendingJoin){
+      pendingJoin = false; entered = true;
+      publishPresence();
+      showGame();
+    }
+  }
+  restoreMyNumbers();
+  maybePublishReveal();
+  countStats();
+  playCues();
+  syncWakeLock();
+  tryJudge();
+  render();
+}
+var pendingJoin = false;
+var lastDeal = null;
+function restoreMyNumbers(){
+  if(!G || G.phase==="lobby" || !myPlayer()) return;
+  var mine = G.hands.filter(function(h){ return h.ownerId===me.id; });
+  if(!mine.length) return;
+  var have = mine.every(function(h){ return typeof myNumbers[h.handId]==="number"; });
+  if(have) return;
+  /* 状態より先に配布が届いていた場合は、保持しておいた配布をここで適用する */
+  if(lastDeal && lastDeal.gameKey===String(G.startedAtMs||0) && lastDeal.round===G.round){
+    applyMyDeal(lastDeal.gameKey, lastDeal.round, lastDeal.map);
+    have = mine.every(function(h){ return typeof myNumbers[h.handId]==="number"; });
+    if(have) return;
+  }
+  var saved = loadHand(String(G.startedAtMs||0), G.round);
+  if(saved) mine.forEach(function(h){ if(typeof saved[h.handId]==="number") myNumbers[h.handId]=saved[h.handId]; });
+}
+function maybePublishReveal(){
+  if(!G || G.phase!=="play" || !entered) return;
+  var played = tableHands();
+  if(!played.length || played.length!==G.hands.length) return;
+  var rkey2 = String(G.startedAtMs||0)+":"+G.round;
+  if(myRevealSentKey===rkey2) return;
+  var mine = G.hands.filter(function(h){ return h.ownerId===me.id; });
+  if(!mine.length) return;
+  var map = {}, ok = true;
+  mine.forEach(function(h){ if(typeof myNumbers[h.handId]==="number") map[h.handId]=myNumbers[h.handId]; else ok=false; });
+  if(!ok) return;
+  myRevealSentKey = rkey2;
+  pub(BASE+"/reveal/"+me.id, { round:G.round, gameKey:String(G.startedAtMs||0), map:map }, true);
+}
+/* ハートビート＆ドライバの定期処理 */
+setInterval(function(){ if(connected && entered) publishPresence(); }, 5000);
+setInterval(function(){
+  if(!G) return;
+  if(cleanupStale()) publishState();
+  tryJudge();
+  render();
+}, 5000);
+setInterval(function(){ /* 経過時間とオンライン表示の更新 */ if(entered) renderHeader(); }, 1000);
+</script>
+<script>
+"use strict";
+/* ================= 描画 ================= */
+var ICON_SOUND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+var ICON_SOUND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+var ICON_VIB_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8v8"/><path d="M5 5v14"/><rect x="8" y="2" width="8" height="20" rx="2"/><path d="M19 5v14"/><path d="M22 8v8"/></svg>';
+var ICON_VIB_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="20" rx="2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+function rulesHtml(){
+  return '<p class="t">あそびかた</p><ol>' +
+    '<li>全員に 1〜100 の数字カードが配られる（数字は自分だけが見える）</li>' +
+    '<li>お題に沿って、自分の数字の「大きさ」を言葉で表現する（数字そのものは言わない）</li>' +
+    '<li>全員の表現を聞いて、小さい順だと思う順番で1枚ずつ伏せて出す</li>' +
+    '<li>全部めくって小さい順になっていたら成功！レベルが上がってカードが増える</li>' +
+    '<li>失敗するとライフが1つ減る。ライフ3つでレベル3クリアを目指そう</li>' +
+    '<li>ページを閉じるなどして応答がなくなった人は、自動で退出になるよ</li></ol>';
+}
+function showEntry(){
+  $("scr-game").classList.add("hidden");
+  $("scr-entry").classList.remove("hidden");
+  renderEntry();
+}
+function showGame(){
+  $("scr-entry").classList.add("hidden");
+  $("scr-game").classList.remove("hidden");
+  render();
+}
+function renderEntry(){
+  $("rules-entry").innerHTML = rulesHtml();
+  $("autoleft-note").classList.toggle("hidden", !autoLeftNotice);
+  var st = $("room-status"), nm = $("room-names");
+  if(!stateReceived || !G){
+    st.textContent = connected ? "いまロビーには誰もいないよ" : "読み込み中…";
+    nm.textContent = "";
+    return;
+  }
+  if(G.phase==="lobby") st.textContent = "いま " + G.players.length + " 人がロビーにいるよ";
+  else st.textContent = "いまゲーム中（レベル " + G.level + "・ラウンド " + G.round + (G.theme ? "・お題「" + G.theme + "」" : "") + "）。入ると観戦になって、次のラウンドから参加できるよ";
+  nm.textContent = G.players.length ? "入ってる人：" + G.players.map(function(p){ return safeName(p.name); }).join("、") : "";
+}
+function renderHeader(){
+  var inGame = entered && G && G.phase!=="lobby";
+  $("lvl-box").classList.toggle("hidden", !inGame);
+  if(inGame){
+    $("lvl-num").textContent = G.level;
+    var dots = "";
+    for(var i=1;i<=3;i++) dots += '<span class="' + (i<=G.level ? "on" : "off") + '">●</span>';
+    $("lvl-dots").innerHTML = dots;
+    var hearts = "";
+    for(var j=0;j<3;j++) hearts += '<span style="color:var(--accent)" class="' + (j<G.lives ? "" : "off") + '">♥</span>';
+    $("hearts").innerHTML = hearts;
+    $("hearts").setAttribute("aria-label", "ライフ " + G.lives);
+    var el = $("elapsed");
+    if(G.startedAtMs !== null){
+      el.classList.remove("hidden");
+      var end = G.finishedAtMs !== null && G.finishedAtMs !== undefined ? G.finishedAtMs : Date.now();
+      el.textContent = "経過 " + formatDuration(end - G.startedAtMs);
+    } else el.classList.add("hidden");
+  }
+  $("btn-sound").innerHTML = soundOn ? ICON_SOUND_ON : ICON_SOUND_OFF;
+  $("btn-sound").setAttribute("aria-pressed", String(soundOn));
+  $("btn-sound").setAttribute("aria-label", soundOn ? "効果音をオフにする" : "効果音をオンにする");
+  $("btn-vibrate").innerHTML = vibrateOn ? ICON_VIB_ON : ICON_VIB_OFF;
+  $("btn-vibrate").setAttribute("aria-pressed", String(vibrateOn));
+  $("btn-vibrate").setAttribute("aria-label", vibrateOn ? "バイブレーションをオフにする" : "バイブレーションをオンにする");
+  updateTitle();
+}
+function updateTitle(){
+  var title = "ito";
+  if(entered && G){
+    var mine = myHands();
+    var myUnplayed = mine.filter(function(c){ return !c.played; }).length;
+    var table = tableHands();
+    var onlyMineLeft = G.phase==="play" && myUnplayed>0 && (G.hands.length - table.length === myUnplayed);
+    var mp = myPlayer();
+    var othersExprs = G.hands.filter(function(e){ return !mine.some(function(c){ return c.handId===e.handId; }); });
+    var onlyWriter = G.phase==="express" && mine.length>0 && mine.some(function(c){ return (draftsLocal[c.handId]!==undefined ? draftsLocal[c.handId] : c.expression).trim()===""; }) &&
+      othersExprs.length>0 && othersExprs.every(function(e){ return e.expression.trim()!==""; });
+    var lastBlocker = G.phase==="express" && mine.length>0 && !(mp&&mp.ready) && G.hands.length>0 &&
+      G.hands.every(function(e){ return e.expression.trim()!==""; }) &&
+      G.players.filter(function(p){ return p.id!==me.id && G.hands.some(function(h){ return h.ownerId===p.id; }); }).every(function(p){ return p.ready; });
+    if(G.phase==="result" && G.finished==="clear") title = "ito｜クリア！";
+    else if(G.phase==="result" && G.finished==="gameover") title = "ito｜ゲームオーバー…";
+    else if(G.phase==="result" && G.result==="success") title = "ito｜成功！";
+    else if(G.phase==="result" && G.result==="fail") title = "ito｜失敗…";
+    else if(onlyMineLeft) title = "ito｜あとはあなたのカードだけ";
+    else if(lastBlocker) title = "ito｜あとはあなたの準備OKだけ";
+    else if(onlyWriter) title = "ito｜あとはあなたの表現だけ";
+    else if(G.phase==="lobby") title = "ito｜ロビー（" + G.players.length + "人）";
+    else if(G.phase==="express") title = "ito｜R" + G.round + " 表現を書くところ";
+    else if(G.phase==="play") title = "ito｜R" + G.round + " カードを出すところ";
+    else if(G.phase==="result") title = "ito｜結果";
+  }
+  if(document.title !== title) document.title = title;
+}
+function renderSide(){
+  if(!entered || !G) return;
+  var writtenByName = {};
+  G.hands.forEach(function(e){ if(e.expression.trim()!=="") writtenByName[e.ownerName] = (writtenByName[e.ownerName]||0)+1; });
+  var onlineCount = G.players.filter(function(p){ return isOnlinePlayer(p); }).length;
+  $("player-count").textContent = "入室中 " + onlineCount + " / " + G.players.length + " 人" + (onlineCount < G.players.length ? "（応答のない人は自動で退出になるよ）" : "");
+  var html = "";
+  G.players.forEach(function(p){
+    var on = isOnlinePlayer(p);
+    var inRound = G.hands.some(function(h){ return h.ownerId===p.id; });
+    var cardCount = G.hands.filter(function(h){ return h.ownerId===p.id; }).length;
+    var playedCount = G.hands.filter(function(h){ return h.ownerId===p.id && h.played; }).length;
+    var sub = "";
+    if(G.phase!=="lobby" && inRound){
+      if(G.phase==="express") sub = p.ready ? "・準備OK" : "・表現 " + (writtenByName[p.name]||0) + "/" + cardCount + " 枚";
+      else sub = "・" + playedCount + "/" + cardCount + " 枚出した";
+    } else if(G.phase!=="lobby" && !inRound) sub = "・観戦中";
+    html += '<span class="chip' + (p.id===me.id ? " me" : "") + (on ? "" : " offline") + '">' +
+      '<span class="pdot ' + (on ? "on" : "off") + '" aria-hidden="true"></span>' +
+      '<span class="sr-only" style="position:absolute;left:-9999px">' + (on ? "オンライン：" : "オフライン：") + '</span>' +
+      escapeHtml(safeName(p.name)) + (sub ? '<span class="sub">' + escapeHtml(sub) + '</span>' : "") + '</span>';
+  });
+  $("player-chips").innerHTML = html;
+}
+function render(){
+  renderHeader();
+  if(!entered){ renderEntry(); return; }
+  renderSide();
+  renderMain();
+  $("arena-foot-game").classList.toggle("hidden", !(G && G.phase==="lobby"));
+}
+function numberScaleHtml(number){
+  var pct = ((number-1)/99)*100;
+  return '<div class="scale" aria-hidden="true"><div class="bar"><span class="mark" style="left:' + pct + '%"></span></div>' +
+    '<div class="lbls"><span>1（小さい）</span><span>100（大きい）</span></div></div>';
+}
+function statsLineHtml(){
+  var s = statsStore;
+  if(s.games===0 && s.rounds===0) return "";
+  var t = "この端末の通算：ゲーム " + s.games + " 回（クリア " + s.clears + " 回・ゲームオーバー " + s.overs + " 回）";
+  if(s.rounds>0) t += "・ラウンド成功 " + s.roundSuccess + " / " + s.rounds + "（" + Math.round(s.roundSuccess/s.rounds*100) + "%）";
+  return '<p class="small dim">' + t + '</p>';
+}
+function historyHtml(title, bare){
+  if(!G || !G.history.length) return "";
+  var total = G.historyTotal, sc = G.historySuccess;
+  var items = "";
+  G.history.forEach(function(h){
+    var nums = "";
+    if(h.numbers.length){
+      var parts = h.numbers.map(function(n,i){
+        var prev = h.numbers[i-1];
+        var broke = h.result==="fail" && prev!==undefined && n < prev;
+        return (i>0 ? " → " : "") + (broke ? '<span class="bold" style="color:var(--accent)">' + n + '</span>' : String(n));
+      });
+      nums = '<span class="dim">' + parts.join("") + '</span>';
+    }
+    items += '<li><span class="bold shrink0">R' + h.round + '</span>' +
+      '<span class="dim shrink0">' + formatTime(h.atMs) + '</span>' +
+      '<span class="dim shrink0">「' + escapeHtml(h.theme) + '」</span>' +
+      '<span class="dim shrink0">Lv' + h.level + '</span>' +
+      '<span class="bold shrink0" style="color:' + (h.result==="success" ? "var(--mint)" : "var(--accent)") + '">' + (h.result==="success" ? "成功" : "失敗") + '</span>' + nums + '</li>';
+  });
+  var head = '<h2 class="title-lg">' + escapeHtml(title) +
+    '<span class="small dim" style="font-weight:400;margin-left:8px">成功 ' + sc + ' / ' + total + ' ラウンド（' + (total ? Math.round(sc/total*100) : 0) + '%）' +
+    (total > G.history.length ? '・表示は直近 ' + G.history.length + ' 件' : "") + '</span></h2>';
+  var body = head + '<ul class="hist">' + items + '</ul>';
+  return bare ? body : '<section class="card">' + body + '</section>';
+}
+function tablePileHtml(){
+  var revealed = G.phase==="result";
+  var table = tableHands();
+  var nums = table.map(function(c){ return c.number; });
+  var breakIdx = -1;
+  if(revealed && G.result==="fail"){
+    for(var i=1;i<nums.length;i++){ if(nums[i-1]!=null && nums[i]!=null && nums[i] < nums[i-1]){ breakIdx = i; break; } }
+  }
+  var html = '<section class="card"><h2 class="title-lg">場のカード<span class="small dim" style="font-weight:400;margin-left:8px">' + table.length + ' / ' + G.hands.length + ' 枚</span></h2>';
+  if(!table.length) html += '<p class="small dim mt2">まだ誰も出していない。一番小さいと思う人から出してね</p>';
+  html += '<ol class="pile">';
+  table.forEach(function(c, i){
+    var mine = c.ownerId===me.id;
+    var ring = "";
+    if(!revealed) ring = mine ? " ring-yellow" : "";
+    else if(i===breakIdx) ring = " ring-accent";
+    else if(breakIdx===-1 || i<breakIdx) ring = " ring-mint";
+    else ring = " ring-border";
+    var label = revealed
+      ? (i+1) + "枚目、" + safeName(c.ownerName) + "のカード、数字は" + c.number + (c.expression ? "、表現は「" + c.expression + "」" : "") + (mine ? "、あなたのカード" : "") + (i===breakIdx ? "、ここで順番が崩れた" : "")
+      : (i+1) + "枚目、" + safeName(c.ownerName) + "のカード、数字はまだ秘密" + (c.expression ? "、表現は「" + c.expression + "」" : "") + (mine ? "、あなたのカード" : "") + (i===table.length-1 ? "、最後に出たカード" : "");
+    html += '<li class="pilecard' + ring + '" aria-label="' + escapeHtml(label) + '">' +
+      '<span class="ord">' + (i+1) + ' 枚目</span>' +
+      (revealed ? '<span class="big">' + c.number + '</span>' : '<span class="big q">?</span>') +
+      '<span class="owner">' + escapeHtml(safeName(c.ownerName)) + '</span>' +
+      (mine ? '<span class="badge badge-you">あなた</span>' : "") +
+      (!revealed && i===table.length-1 ? '<span class="badge badge-new">NEW</span>' : "") +
+      (c.expression ? '<span class="expr">「' + escapeHtml(c.expression) + '」</span>' : "") +
+      (i===breakIdx ? '<span class="broke">ここで崩れた</span>' : "") +
+      '</li>';
+  });
+  html += '</ol>';
+  if(revealed && table.length>1){
+    var row = function(list){
+      return list.map(function(c, i){
+        return (i>0 ? '<span aria-hidden="true">→</span>' : "") + '<span class="orderchip"><span class="n">' + c.number + '</span><span class="o">' + escapeHtml(safeName(c.ownerName)) + '</span></span>';
+      }).join("");
+    };
+    var sorted = table.slice().sort(function(a,b){ return (a.number||0)-(b.number||0); });
+    html += '<div class="mt3" style="display:flex;flex-direction:column;gap:8px">' +
+      '<div class="orderrow"><span class="shrink0" style="margin-right:4px">出した順：</span>' + row(table) + '</div>' +
+      '<div class="orderrow"><span class="shrink0" style="margin-right:4px">小さい順：</span>' + row(sorted) + '</div></div>';
+  }
+  if(revealed && breakIdx>=0){
+    var broken = nums[breakIdx];
+    var rank = nums.filter(function(n){ return n!=null && broken!=null && n < broken; }).length + 1;
+    html += '<p class="small dim mt2">' + (breakIdx+1) + '枚目（' + escapeHtml(safeName(table[breakIdx].ownerName)) + ' の ' + broken + '）で順番が崩れた（' + nums[breakIdx-1] + ' のあとに ' + broken + '）。 ' + broken + ' は本当は ' + rank + ' 枚目に出すカードだったよ。</p>';
+  }
+  html += '</section>';
+  return html;
+}
+function expressionListHtml(title, memoMode){
+  var table = tableHands();
+  var nextExpected = null;
+  if(memoMode){
+    for(var i=0;i<memo.length;i++){
+      var e = G.hands.find(function(x){ return x.handId===memo[i]; });
+      if(e && !e.played){ nextExpected = e; break; }
+    }
+  }
+  var html = '<section class="card"><h2 class="title-lg">' + escapeHtml(title) + '</h2>';
+  if(memoMode){
+    html += '<div class="mt1" style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">' +
+      '<p class="small dim" style="margin:0;font-size:12px">表現をタップすると「小さいと思う順」に番号がつくよ（自分だけのメモ。このラウンド中は再読み込みしても残るよ）</p>' +
+      (memo.length ? '<button type="button" class="btn shrink0" style="min-height:0;padding:2px 8px;font-size:12px" id="btn-memo-reset">予想を消す</button>' : "") + '</div>';
+    if(nextExpected && nextExpected.expression) html += '<p class="small bold dim mt1" aria-live="polite" style="font-size:12px">予想では次に小さいのは ' + escapeHtml(safeName(nextExpected.ownerName)) + ' の「' + escapeHtml(nextExpected.expression) + '」</p>';
+  }
+  html += '<ul class="exprlist">';
+  G.hands.forEach(function(e){
+    var rank = memoMode ? memo.indexOf(e.handId) : -1;
+    var order = table.findIndex(function(t){ return t.handId===e.handId; }) + 1;
+    var body = "";
+    if(memoMode){
+      body += rank>=0
+        ? '<span class="rankdot on">' + (rank+1) + '</span>'
+        : '<span class="rankdot off"></span>';
+    }
+    body += '<span class="bold shrink0">' + escapeHtml(safeName(e.ownerName)) + '</span>' +
+      (e.expression ? '<span>「' + escapeHtml(e.expression) + '」</span>' : '<span class="dim">（まだ書いてない）</span>') +
+      (e.played ? '<span class="shrink0" style="font-size:12px;color:var(--mint)">' + (order>0 ? order + ' 枚目に出た' : '出した') + '</span>' : "");
+    if(memoMode && !e.played){
+      html += '<li><button type="button" class="exprrow memo-toggle" data-hand="' + e.handId + '" aria-pressed="' + (rank>=0) + '" aria-label="' + escapeHtml(safeName(e.ownerName) + 'の表現「' + e.expression + '」を予想順に' + (rank>=0 ? '外す' : '入れる')) + '">' + body + '</button></li>';
+    } else {
+      html += '<li><div class="exprrow">' + body + '</div></li>';
+    }
+  });
+  html += '</ul></section>';
+  return html;
+}
+</script>
+<script>
+"use strict";
+/* ================= メイン描画 ================= */
+var themeQueryLocal = "";
+function renderMain(){
+  var col = $("main-col");
+  if(!col || !G) return;
+  /* 予想メモはラウンドごとに復元する（表現フェーズ以外から開いても効くように） */
+  if(G.phase!=="lobby" && memoRound !== G.round){
+    memoRound = G.round;
+    memo = loadMemo(G.round, G.hands.map(function(e){ return e.handId; }));
+  }
+  /* 入力中のフォーカスとカーソル位置を保持してから再描画する */
+  var activeId = null, selS = null, selE = null;
+  var ae = document.activeElement;
+  if(ae && col.contains(ae) && (ae.tagName==="INPUT" || ae.tagName==="TEXTAREA")){
+    activeId = ae.id || null;
+    try{ selS = ae.selectionStart; selE = ae.selectionEnd; }catch(e){}
+  }
+  var html = "";
+  if(noticeMsg) html += '<div class="toast" id="notice-box" role="alert">' + escapeHtml(noticeMsg) + '</div>';
+  else html += '<div class="toast hidden" id="notice-box" role="alert"></div>';
+
+  if(G.phase==="lobby") html += lobbyHtml();
+  else {
+    html += '<section class="theme-banner" aria-live="polite"><p class="k">お題</p><p class="t">' + escapeHtml(G.theme) + '</p>' +
+      '<p class="s">ラウンド ' + G.round + ' ・ カードは1人 ' + G.level + ' 枚</p></section>';
+    if(G.phase==="express") html += expressHtml();
+    else if(G.phase==="play") html += playHtml();
+    else if(G.phase==="result") html += resultHtml();
+  }
+  if(G.phase!=="lobby" && !(G.phase==="result" && G.finished)){
+    var armedLobby = !!confirmState["lobby"];
+    html += '<div class="rowflex">' +
+      '<button type="button" class="btn grow' + (armedLobby ? " btn-armed" : "") + '" id="btn-backlobby" aria-pressed="' + armedLobby + '">' + (armedLobby ? "本当に全員ロビーに戻す？" : "ロビーに戻る（全員）") + '</button>' +
+      '<button type="button" class="btn grow' + (confirmState["leave"] ? " btn-armed" : "") + '" id="btn-leave2" aria-pressed="' + !!confirmState["leave"] + '">' + (confirmState["leave"] ? "本当に退出する？" : "退出する") + '</button></div>';
+  } else if(G.phase!=="lobby" && G.phase==="result" && G.finished){
+    html += '<div class="rowflex"><button type="button" class="btn grow' + (confirmState["leave"] ? " btn-armed" : "") + '" id="btn-leave2" aria-pressed="' + !!confirmState["leave"] + '">' + (confirmState["leave"] ? "本当に退出する？" : "退出する") + '</button></div>';
+  }
+  if((G.phase==="express" || G.phase==="play") && G.history.length){
+    html += '<details class="plain"><summary>これまでのラウンドを見る</summary><div class="mt2 card">' + historyHtml("これまでのラウンド", true) + '</div></details>';
+  }
+  col.innerHTML = html;
+  bindMain();
+  if(activeId){
+    var el = document.getElementById(activeId);
+    if(el){ el.focus(); try{ if(selS!==null) el.setSelectionRange(selS, selE); }catch(e){} }
+  }
+}
+function lobbyHtml(){
+  var armedStart = !!confirmState["start"];
+  var html = '<section class="card"><div class="split2"><div>' +
+    '<h2 class="title">ロビー</h2>' +
+    '<p class="small dim mt1">' + (G.players.length < 2 ? "ひとりでも練習できるけど、2人以上だともっと楽しいよ。みんなが入ったらスタート！" : G.players.length + " 人そろった！いつでもスタートできるよ") + '</p>' +
+    '<button type="button" class="btn btn-big mt3 ' + (armedStart ? "btn-confirm" : "btn-accent") + '" id="btn-start" aria-pressed="' + armedStart + '">' +
+      (armedStart ? "ひとりで始める？（もう一度押して開始）" : "ゲームスタート") + '</button>' +
+    '<button type="button" class="btn btn-big mt2' + (confirmState["leave"] ? " btn-armed" : "") + '" id="btn-leave" style="font-size:14px;padding:8px" aria-pressed="' + !!confirmState["leave"] + '">' + (confirmState["leave"] ? "本当に退出する？（もう一度押して確定）" : "退出する") + '</button>' +
+    '<div class="divider"><p class="small bold">名前を変える <span class="dim" style="font-weight:400">（いまは「' + escapeHtml(safeName(me.name)) + '」）</span></p>' +
+    '<form class="rowflex mt2" id="form-rename"><input type="text" id="in-rename" class="grow" aria-label="新しい表示名" placeholder="例：てれみ" maxlength="20" autocomplete="off" value="' + escapeHtml(renameDraft!==null ? renameDraft : me.name) + '">' +
+    '<button type="submit" class="btn shrink0">変更</button></form>' +
+    '<p class="err hidden" id="rename-err"></p><p class="ok hidden" id="rename-ok">名前を変えたよ</p></div>' +
+    '</div>' + themeAdderHtml() + '</div>' +
+    '<div class="rules divider">' + rulesHtml() + '</div>';
+  var st = statsLineHtml();
+  if(st) html += '<div class="divider">' + st + '</div>';
+  if(G.history.length) html += '<div class="divider">' + historyHtml("前回のゲームの記録", true) + '</div>';
+  html += '</section>';
+  return html;
+}
+function themeAdderHtml(){
+  var pool = themePool();
+  var customSet = {};
+  G.customThemes.forEach(function(t){ customSet[t.text] = 1; });
+  var q = themeQueryLocal.trim();
+  var shown = q === "" ? pool : pool.filter(function(t){ return t.indexOf(q) >= 0; });
+  var html = '<div class="sidebox"><p class="small bold">お題を追加する <span class="dim" style="font-weight:400">（いま ' + pool.length + ' 個）</span></p>' +
+    '<form class="rowflex mt2" id="form-theme"><input type="text" id="in-theme" class="grow" aria-label="新しいお題" placeholder="例：寝坊したときの焦り具合" maxlength="40" autocomplete="off" value="' + escapeHtml(themeDraft!==null ? themeDraft : "") + '">' +
+    '<button type="submit" class="btn shrink0">追加</button></form>' +
+    '<p class="err hidden" id="theme-err"></p><p class="ok hidden" id="theme-ok">お題を追加したよ</p>';
+  if(G.customThemes.length){
+    html += '<div class="mt3"><p class="small dim" style="font-size:12px">追加されたお題（誰でも消せるよ。×を2回押してね）</p><ul class="themechips">';
+    G.customThemes.forEach(function(t){
+      var armed = confirmState["deltheme-"+t.id];
+      html += '<li class="' + (armed ? "armed" : "") + '"><span>' + escapeHtml(t.text) + '</span>' +
+        '<button type="button" class="del' + (armed ? " armed" : "") + '" data-deltheme="' + t.id + '" aria-pressed="' + !!armed + '" aria-label="' + escapeHtml((armed ? "お題「" + t.text + "」を本当に削除する" : "お題「" + t.text + "」を削除")) + '">' + (armed ? "消す" : "×") + '</button></li>';
+    });
+    html += '</ul></div>';
+  }
+  html += '<details class="mt3"><summary class="small dim" style="cursor:pointer">お題の一覧を見る（全 ' + pool.length + ' 個）</summary>' +
+    '<input type="search" id="in-themeq" aria-label="お題を検索" placeholder="お題を検索" class="mt2" style="width:100%" value="' + escapeHtml(themeQueryLocal) + '">';
+  if(q !== "") html += '<p class="small dim mt1" style="font-size:12px">「' + escapeHtml(q) + '」に合うお題 ' + shown.length + ' 件</p>';
+  if(!shown.length) html += '<p class="small dim mt2">合うお題はないよ</p>';
+  else {
+    html += '<ul class="themechips">';
+    shown.forEach(function(t){ html += '<li>' + escapeHtml(t) + (customSet[t] ? '<span style="font-size:10px;font-weight:700" class="dim">追加</span>' : "") + '</li>'; });
+    html += '</ul>';
+  }
+  html += '</details></div>';
+  return html;
+}
+function waitLabel(p){ return isOnlinePlayer(p) ? safeName(p.name) : safeName(p.name) + "（応答なし）"; }
+function expressHtml(){
+  var mine = myHands();
+  var mp = myPlayer();
+  /* memo の初期化（ラウンドごと） */
+  if(memoRound !== G.round){
+    memoRound = G.round;
+    memo = loadMemo(G.round, G.hands.map(function(e){ return e.handId; }));
+  }
+  var html = '<div class="split-main"><div class="stack">';
+  html += '<section><h2 class="title-lg" style="margin-bottom:12px">あなたのカード</h2><div class="cards-grid">';
+  mine.forEach(function(card){ html += myCardEditorHtml(card, mine); });
+  html += '</div>';
+  if(!mine.length) html += '<p class="small dim">このラウンドは観戦中。次のラウンドから参加できるよ</p>';
+  html += '</section>';
+  var doneCount = G.hands.filter(function(e){ return e.expression.trim()!==""; }).length;
+  html += '<p class="small dim">表現が書けたカード ' + doneCount + ' / ' + G.hands.length + ' 枚</p>';
+  var holdersList = holders();
+  var allFilled = G.hands.length>0 && G.hands.every(function(e){ return e.expression.trim()!==""; });
+  if(allFilled && !holdersList.every(function(p){ return p.ready; }))
+    html += '<p class="small bold dim" aria-live="polite">全員の表現がそろった！あとは準備OKを押すだけ</p>';
+  html += '<p class="small dim" aria-live="polite">準備OK ' + holdersList.filter(function(p){ return p.ready; }).length + ' / ' + holdersList.length + ' 人' + (holdersList.length && holdersList.every(function(p){ return p.ready; }) ? ' ― 全員そろった！' : '') + '</p>';
+  /* 待ちの内訳 */
+  var blankById = {};
+  G.hands.forEach(function(e){ if(e.expression.trim()==="") blankById[e.ownerId] = (blankById[e.ownerId]||0)+1; });
+  var others = holdersList.filter(function(p){ return p.id!==me.id; });
+  var writing = others.filter(function(p){ return (blankById[p.id]||0)>0; });
+  var notReady = others.filter(function(p){ return !p.ready && (blankById[p.id]||0)===0; });
+  if(writing.length) html += '<p class="small dim">まだ書いてる人：' + writing.map(waitLabel).map(escapeHtml).join("、") + '</p>';
+  if(notReady.length) html += '<p class="small dim">書けたけど準備OKまだの人：' + notReady.map(waitLabel).map(escapeHtml).join("、") + '</p>';
+  if(writing.concat(notReady).some(function(p){ return !isOnlinePlayer(p); }))
+    html += '<p class="small dim">応答のない人は自動で退出になって、そのまま進むよ。少し待っててね</p>';
+  if(!writing.length && !notReady.length && mp && !mp.ready && mine.length)
+    html += '<p class="small bold dim" aria-live="polite">' + (mine.some(function(c){ return c.expression.trim()===""; }) ? "あとはあなたの表現だけ！" : "あとはあなたの準備OKだけ！") + '</p>';
+  if(mp && !mp.ready && mine.some(function(c){ return c.expression.trim()===""; }) && mine.length)
+    html += '<p class="small dim">表現が空のカードがあるよ。全部のカードに表現を決めてから準備OKしてね</p>';
+  var iAmLast = mine.length>0 && mp && !mp.ready && G.hands.length>0 && allFilled && others.every(function(p){ return p.ready; });
+  if(!mine.length){
+    html += '<p class="card small dim" style="text-align:center">観戦中だよ。全員の準備OKがそろうとカードを出すフェーズに進むよ</p>';
+  } else {
+    html += '<button type="button" class="btn btn-big ' + (mp && mp.ready ? "" : "btn-mint") + '" id="btn-ready" ' + ((mp && !mp.ready && mine.some(function(c){ return c.expression.trim()===""; })) ? "disabled" : "") + '>' +
+      (mp && mp.ready ? "まち直す（準備OKを取り消す）" : "表現できた！準備OK") + '</button>';
+    if(iAmLast) html = html.replace('id="btn-ready"', 'id="btn-ready" style="box-shadow:0 0 0 2px var(--yellow)"');
+  }
+  var rerollsLeft = MAX_REROLLS - G.rerolls;
+  var armedR = !!confirmState["reroll"];
+  html += '<button type="button" class="btn' + (armedR ? " btn-armed" : "") + '" id="btn-reroll" aria-pressed="' + armedR + '" ' + (rerollsLeft<=0 ? "disabled" : "") + '>' +
+    (rerollsLeft<=0 ? "お題の引き直しは終わり" : armedR ? "本当に引き直す？（全員の表現が消えるよ）" : "お題を引き直す（あと " + rerollsLeft + " 回）") + '</button>';
+  html += '</div>' + expressionListHtml("みんなの表現", false) + '</div>';
+  return html;
+}
+function myCardEditorHtml(card, siblings){
+  var draft = draftsLocal[card.handId]!==undefined ? draftsLocal[card.handId] : card.expression;
+  var hasD = hasDigitsIn(draft), hasK = hasKanjiNumIn(draft);
+  var unsavable = hasD || hasK;
+  var html = '<div class="mycard"><div class="mycard-in">' +
+    '<div class="numtile"><span class="n">' + (typeof myNumbers[card.handId]==="number" ? myNumbers[card.handId] : "？") + '</span><span class="u">/ 100</span></div>' +
+    '<div class="grow"><label for="expr-' + card.handId + '" class="small bold">この数字の大きさを表現すると？</label>' +
+    '<form class="expr-form" data-hand="' + card.handId + '"><input type="text" id="expr-' + card.handId + '" data-hand="' + card.handId + '" placeholder="例：けっこう大きい" maxlength="60" autocomplete="off" value="' + escapeHtml(draft) + '" style="width:100%;margin-top:4px"></form>';
+  if(hasD) html += '<p class="small mt1" style="color:var(--accent)">数字が入ってるよ。数字そのものは言わずに、大きさだけ伝えよう</p>';
+  if(hasK) html += '<p class="small mt1" style="color:var(--accent)">漢数字で数字そのものを言ってない？大きさだけ伝える表現に変えてみて</p>';
+  if(draft.trim()!=="" && siblings.some(function(c){ return c.handId!==card.handId && nameKey(c.expression)===nameKey(draft) && c.expression.trim()!==""; }))
+    html += '<p class="small mt1" style="color:var(--accent)">他のカードとおんなじ表現だよ。聞いた人が区別できるように変えてみて</p>';
+  if(draft.trim()!==""){
+    var clash = G.hands.find(function(e){ return e.ownerId!==me.id && e.expression.trim()!=="" && nameKey(e.expression)===nameKey(draft); });
+    if(clash) html += '<p class="small mt1" style="color:var(--accent)">' + escapeHtml(safeName(clash.ownerName)) + ' さんとおんなじ表現だよ。聞いた人が区別できるように変えてみて</p>';
+  }
+  if(draft.length>=40) html += '<p class="small dim mt1" style="font-size:12px">あと ' + (60-draft.length) + ' 文字まで</p>';
+  var saved = draft.trim()===card.expression && card.expression!=="" ;
+  var untouched = draft.trim()===card.expression;
+  html += '<div class="mt2" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+    '<button type="button" class="btn btn-accent expr-save" data-hand="' + card.handId + '" ' + (unsavable ? "disabled" : "") + ' style="padding:6px 16px;font-size:14px">表現を決める</button>' +
+    (saved ? '<span class="small" style="color:var(--mint)">保存したよ</span>' : (!untouched ? '<span class="small dim">まだ保存してないよ</span>' : "")) +
+    '</div>';
+  html += '</div></div>' + (typeof myNumbers[card.handId]==="number" ? numberScaleHtml(myNumbers[card.handId]) : "") + '</div>';
+  return html;
+}
+function playHtml(){
+  var mine = myHands();
+  var table = tableHands();
+  var remaining = G.hands.length - table.length;
+  var html = '<div class="stack">' + tablePileHtml() + '<div class="split-main"><section><h2 class="title-lg" style="margin-bottom:12px">あなたのカード</h2>';
+  html += '<p class="small dim" aria-live="polite">あと ' + remaining + ' 枚出れば全部そろうよ</p>';
+  if(remaining===1){
+    var last = G.hands.find(function(e){ return !e.played; });
+    if(last) html += '<p class="small bold dim" aria-live="polite">残り1枚！さいごは' + (last.ownerId===me.id ? "あなたの" : escapeHtml(safeName(last.ownerName)) + " の") + 'カードだよ</p>';
+  }
+  if(!mine.length) html += '<p class="small dim mt2">このラウンドは観戦中。みんなの予想メモで一緒に考えてみてね。次のラウンドから参加できるよ</p>';
+  var myUnplayed = mine.filter(function(c){ return !c.played; });
+  var waiting = holders().filter(function(p){ return p.id!==me.id && G.hands.some(function(h){ return h.ownerId===p.id && !h.played; }); });
+  if(mine.length && !myUnplayed.length)
+    html += '<p class="small dim mt2" aria-live="polite">全部出した！' + (waiting.length ? "あと " + waiting.map(waitLabel).map(escapeHtml).join("、") + " のカード待ち" : "他の人のカードを待ってるよ") + '</p>';
+  if(waiting.length && !(mine.length && myUnplayed.length===0))
+    html += '<p class="small dim mt2">まだ出してない人：' + waiting.map(waitLabel).map(escapeHtml).join("、") + '</p>';
+  if(waiting.some(function(p){ return !isOnlinePlayer(p); }))
+    html += '<p class="small dim mt2">応答のない人は自動で退出になって、そのカードはラウンドから外れるよ。少し待っててね</p>';
+  if(myUnplayed.length && !waiting.length && holders().length>1)
+    html += '<p class="small bold dim mt2" aria-live="polite">あとはあなたのカードだけ！</p>';
+  var myRanked = memo.filter(function(id){ return mine.some(function(c){ return c.handId===id && !c.played; }); });
+  if(myRanked.length>=2){
+    var nextMine = mine.find(function(c){ return c.handId===myRanked[0]; });
+    if(nextMine && typeof myNumbers[nextMine.handId]==="number")
+      html += '<p class="small bold dim mt2" aria-live="polite">あなたの予想では、自分のカードの中で次に出すのは ' + myNumbers[nextMine.handId] + '（「' + escapeHtml(nextMine.expression) + '」）だよ</p>';
+  }
+  html += '<div class="cards-grid mt3">';
+  mine.forEach(function(card){
+    if(card.played){
+      var order = table.findIndex(function(t){ return t.handId===card.handId; }) + 1;
+      html += '<div class="mycard played"><div class="mycard-in"><div class="numtile plain"><span class="n">' + (typeof myNumbers[card.handId]==="number" ? myNumbers[card.handId] : "？") + '</span><span class="u">/ 100</span></div>' +
+        '<div class="grow">' + (card.expression ? '<p class="small dim" style="margin:0">あなたの表現：<span class="bold" style="color:var(--text)">「' + escapeHtml(card.expression) + '」</span></p>' : '<p class="small dim" style="margin:0">表現なし</p>') +
+        '<p class="small bold mt2" style="color:var(--mint)">' + (order>0 ? order + ' 枚目に出した' : '出した') + '</p></div></div></div>';
+    } else {
+      html += playableCardHtml(card, mine, myUnplayed);
+    }
+  });
+  html += '</div></section>' + expressionListHtml("みんなの表現（数字の手がかり）", true) + '</div></div>';
+  return html;
+}
+function playableCardHtml(card, mine, myUnplayed){
+  var num = myNumbers[card.handId];
+  var keyNum = myUnplayed.indexOf(card) + 1;
+  var memoRank = memo.indexOf(card.handId);
+  var memoNextId = memo.find(function(id){ var e = G.hands.find(function(x){ return x.handId===id; }); return e && !e.played; });
+  var memoNext = memoNextId === card.handId;
+  var onlyMine = myUnplayed.length>0 && (G.hands.length - tableHands().length === mine.filter(function(c){ return !c.played; }).length);
+  var smaller = mine.filter(function(c){ return !c.played && typeof myNumbers[c.handId]==="number" && typeof num==="number" && myNumbers[c.handId] < num; })
+    .sort(function(a,b){ return myNumbers[a.handId]-myNumbers[b.handId]; })[0] || null;
+  var armed = !!confirmState["play-"+card.handId];
+  var html = '<div class="mycard' + (memoNext || onlyMine ? " urgent" : "") + '"><div class="mycard-in">' +
+    '<div class="numtile"><span class="n">' + (typeof num==="number" ? num : "？") + '</span><span class="u">/ 100</span></div>' +
+    '<div class="grow">' +
+    (card.expression ? '<p class="small dim" style="margin:0">あなたの表現：<span class="bold" style="color:var(--text)">「' + escapeHtml(card.expression) + '」</span></p>' : '<p class="small dim" style="margin:0">表現なし</p>') +
+    (memoRank>=0 ? '<p class="small dim mt1" style="font-size:12px">自分の予想メモでは ' + (memoRank+1) + ' 番目に小さい</p>' : "") +
+    (memoNext ? '<p class="small bold dim mt1" style="font-size:12px">予想では次はこのカードの番</p>' : "") +
+    (smaller ? '<p class="small bold mt1" style="font-size:12px;color:var(--accent)">もっと小さい自分のカード（' + myNumbers[smaller.handId] + '）がまだ残ってるよ</p>' : "") +
+    (keyNum>0 ? '<p class="small dim mt1" style="font-size:12px">数字キー ' + keyNum + ' でも選べるよ（2回押して確定）</p>' : "") +
+    '<button type="button" class="btn btn-big mt2 play-btn ' + (armed ? "btn-confirm" : "btn-accent") + '" id="play-btn-' + card.handId + '" data-play="' + card.handId + '" aria-pressed="' + armed + '" style="font-size:16px;padding:10px">' +
+      (armed ? (smaller ? myNumbers[smaller.handId] + ' より先に出すことになるよ。本当に出す？' : '本当に出す？（もう一度押して確定）') : 'このカードを出す') + '</button>' +
+    '</div></div>' + (typeof num==="number" ? numberScaleHtml(num) : "") + '</div>';
+  return html;
+}
+function resultHtml(){
+  var cls = G.finished==="clear" ? "bg-yellow" : G.finished==="gameover" ? "bg-accent" : G.result==="success" ? "bg-mint" : "bg-accent";
+  var big = G.finished==="clear" ? "ゲームクリア！" : G.finished==="gameover" ? "ゲームオーバー…" : G.result==="success" ? "成功！" : "失敗…";
+  var sub = G.finished==="clear" ? "レベル3まで全部そろえた！すごい！" : G.finished==="gameover" ? "ライフがなくなっちゃった。また挑戦しよう" :
+    G.result==="success" ? "次はレベル " + G.level + "、カードが " + G.level + " 枚になるよ" : "ライフは残り " + G.lives + " つ。同じレベルでもう一度！";
+  var html = '<section class="result-banner ' + cls + '" aria-live="polite"><p class="big">' + big + '</p><p class="sub">' + sub + '</p>' +
+    (G.finished && G.startedAtMs!==null && G.finishedAtMs!==null ? '<p class="sub">対戦時間 ' + formatDuration(G.finishedAtMs - G.startedAtMs) + '</p>' : "") + '</section>';
+  if(G.finished){ var st = statsLineHtml(); if(st) html += '<div style="text-align:center">' + st + '</div>'; }
+  html += myResultHtml();
+  html += tablePileHtml();
+  /* 予想メモの答え合わせ */
+  var table = tableHands();
+  var memoCards = memo.filter(function(id){ return table.some(function(c){ return c.handId===id; }); });
+  if(memoCards.length>=2){
+    var actual = table.filter(function(c){ return memoCards.indexOf(c.handId)>=0; }).map(function(c){ return c.handId; });
+    var matches = memoCards.filter(function(id,i){ return actual[i]===id; }).length;
+    html += '<p class="small dim" aria-live="polite">あなたの予想メモの答え合わせ：順番がそのまま当たったカード ' + matches + ' / ' + memoCards.length + ' 枚' + (matches===memoCards.length ? ' ― 全部当たった！' : '') + '</p>';
+  }
+  html += historyHtml("これまでのラウンド", false);
+  if(G.finished){
+    var armedRe = !!confirmState["restart"];
+    html += '<div class="stack" style="gap:8px">' +
+      '<button type="button" class="btn btn-big ' + (armedRe ? "btn-confirm" : "btn-accent") + '" id="btn-restart" aria-pressed="' + armedRe + '">' + (armedRe ? "本当に最初から始める？（もう一度押して開始）" : "もう一度プレイ") + '</button>' +
+      '<button type="button" class="btn btn-big" id="btn-next" style="font-size:16px;padding:10px">ロビーに戻る</button>' +
+      '<button type="button" class="btn btn-big" id="btn-copy" style="font-size:16px;padding:10px">結果をコピー</button>' +
+      '<p class="ok hidden" id="copy-ok">コピーしたよ</p><p class="err hidden" id="copy-err">コピーできなかった</p></div>';
+  } else {
+    html += '<button type="button" class="btn btn-big btn-accent" id="btn-next">次のラウンドへ</button>';
+  }
+  return html;
+}
+function myResultHtml(){
+  var table = tableHands();
+  var myName = me.name;
+  var mine = [];
+  table.forEach(function(c, i){ if(c.ownerId===me.id && c.number!==null) mine.push({ number:c.number, pos:i+1 }); });
+  if(!mine.length) return "";
+  var nums = mine.map(function(c){ return c.number; });
+  var selfBreak = null;
+  for(var i=1;i<nums.length;i++){ if(nums[i] < nums[i-1]){ selfBreak = { prev:nums[i-1], cur:nums[i] }; break; } }
+  var breakMine = null;
+  if(G.result==="fail"){
+    var tn = table.map(function(c){ return c.number; });
+    for(var j=1;j<tn.length;j++){ if(tn[j-1]!=null && tn[j]!=null && tn[j] < tn[j-1]){ if(table[j].ownerId===me.id) breakMine = { num:tn[j], prev:tn[j-1] }; break; } }
+  }
+  var html = '<section class="card" style="text-align:center"><h2 class="title-lg">あなたの結果</h2>' +
+    '<p class="small dim mt1">あなたのカード：' + mine.map(function(c, i){
+      return (i>0 ? " → " : "") + '<span class="bold" style="color:var(--text)">' + c.number + '</span><span style="font-size:12px">（' + c.pos + '枚目）</span>';
+    }).join("") + '</p>';
+  if(mine.length>1){
+    html += selfBreak===null
+      ? '<p class="small bold mt1" style="color:var(--mint)">自分のカード同士は小さい順に出せたよ</p>'
+      : '<p class="small bold mt1" style="color:var(--accent)">自分のカード同士は ' + selfBreak.prev + ' のあとに ' + selfBreak.cur + ' が来て順番が崩れてたよ</p>';
+  }
+  if(breakMine) html += '<p class="small bold mt1" style="color:var(--accent)">このラウンドが崩れたのは、あなたの ' + breakMine.num + ' だよ（' + breakMine.prev + ' のあとに出た）</p>';
+  html += '</section>';
+  return html;
+}
+</script>
+<script>
+"use strict";
+/* ================= 操作の結線 ================= */
+var renameDraft = null, themeDraft = null;
+function saveExpr(handId, jump){
+  var input = document.getElementById("expr-"+handId);
+  var text = (input ? input.value : (draftsLocal[handId]!==undefined ? draftsLocal[handId] : "")).trim();
+  if(hasDigitsIn(text) || hasKanjiNumIn(text)) return;
+  sendAction("setExpression", { handId: handId, text: text });
+  if(jump){
+    setTimeout(function(){
+      var inputs = Array.prototype.slice.call(document.querySelectorAll('input[id^="expr-"]'));
+      var next = inputs.find(function(el){ return el.id !== "expr-"+handId && el.value.trim()===""; });
+      if(next) next.focus();
+    }, 400);
+  }
+}
+function doLeave(){
+  sendAction("leave", {});
+  entered = false; enterPending = false; pendingJoin = false; autoLeftNotice = false;
+  myNumbers = {}; draftsLocal = {};
+  pub(BASE+"/player/"+me.id, null, true);
+  pub(BASE+"/deal/"+me.id, null, true);
+  delete presence[me.id];
+  document.title = "ito";
+  showEntry(); renderHeader();
+}
+function buildResultText(){
+  var lines = [];
+  lines.push(G.finished==="clear" ? "ito：ゲームクリア！" : "ito：ゲームオーバー…");
+  if(G.startedAtMs!==null && G.finishedAtMs!==null) lines.push("対戦時間 " + formatDuration(G.finishedAtMs - G.startedAtMs));
+  if(G.historyTotal>0) lines.push("ラウンド成功 " + G.historySuccess + " / " + G.historyTotal + "（" + Math.round(G.historySuccess/G.historyTotal*100) + "%）");
+  G.history.forEach(function(h){
+    lines.push("R" + h.round + "「" + h.theme + "」Lv" + h.level + " " + (h.result==="success" ? "成功" : "失敗") + (h.numbers.length ? "：" + h.numbers.join(" → ") : ""));
+  });
+  if(G.historyTotal > G.history.length) lines.push("（ラウンド明細は直近 " + G.history.length + " 件分）");
+  if(G.players.length) lines.push("参加者：" + G.players.map(function(p){ return safeName(p.name); }).join("、"));
+  return lines.join("\n");
+}
+function bindMain(){
+  var b;
+  b = $("btn-start"); if(b) b.addEventListener("click", function(){
+    if(G.players.length < 2 && !armConfirm("start")) return;
+    if(G.players.length < 2){ delete confirmState["start"]; }
+    sendAction("startGame", {});
+  });
+  b = $("btn-leave"); if(b) b.addEventListener("click", function(){ if(armConfirm("leave")) doLeave(); });
+  b = $("btn-leave2"); if(b) b.addEventListener("click", function(){ if(armConfirm("leave")) doLeave(); });
+  b = $("btn-backlobby"); if(b) b.addEventListener("click", function(){ if(armConfirm("lobby")) sendAction("backToLobby", {}); });
+  b = $("form-rename"); if(b) b.addEventListener("submit", function(e){
+    e.preventDefault();
+    var v = $("in-rename").value.trim();
+    if(!v){ var er = $("rename-err"); if(er){ er.textContent = "名前を入れてね"; er.classList.remove("hidden"); } return; }
+    renameDraft = null;
+    sendAction("rename", { name: v });
+    var ok = $("rename-ok"); if(ok) ok.classList.remove("hidden");
+  });
+  b = $("in-rename"); if(b) b.addEventListener("input", function(){ renameDraft = b.value; var ok = $("rename-ok"); if(ok) ok.classList.add("hidden"); });
+  b = $("form-theme"); if(b) b.addEventListener("submit", function(e){
+    e.preventDefault();
+    var v = $("in-theme").value.trim();
+    if(!v){ var er = $("theme-err"); if(er){ er.textContent = "お題を入れてね"; er.classList.remove("hidden"); } return; }
+    themeDraft = null;
+    sendAction("addTheme", { text: v });
+    var ok = $("theme-ok"); if(ok) ok.classList.remove("hidden");
+  });
+  b = $("in-theme"); if(b) b.addEventListener("input", function(){ themeDraft = b.value; var ok = $("theme-ok"); if(ok) ok.classList.add("hidden"); });
+  b = $("in-themeq"); if(b) b.addEventListener("input", function(){ themeQueryLocal = b.value; renderMain(); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-deltheme]"), function(el){
+    el.addEventListener("click", function(){
+      var id = +el.getAttribute("data-deltheme");
+      if(armConfirm("deltheme-"+id)) sendAction("deleteTheme", { themeId: id });
+    });
+  });
+  /* 表現の入力 */
+  Array.prototype.forEach.call(document.querySelectorAll('input[id^="expr-"]'), function(input){
+    var handId = +input.getAttribute("data-hand");
+    input.addEventListener("input", function(){
+      draftsLocal[handId] = input.value;
+      storeDraft(G.round, handId, input.value);
+      clearTimeout(input._rt);
+      input._rt = setTimeout(function(){ renderMain(); }, 700);
+    });
+    input.addEventListener("keydown", function(e){
+      if(e.key==="Enter" && (e.isComposing || e.keyCode===229)) e.preventDefault();
+    });
+    input.addEventListener("blur", function(){
+      var card = G.hands.find(function(h){ return h.handId===handId; });
+      if(!card) return;
+      var text = input.value.trim();
+      if(text !== card.expression && !hasDigitsIn(text) && !hasKanjiNumIn(text)) sendAction("setExpression", { handId: handId, text: text });
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".expr-form"), function(f){
+    f.addEventListener("submit", function(e){ e.preventDefault(); saveExpr(+f.getAttribute("data-hand"), true); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".expr-save"), function(btn){
+    btn.addEventListener("click", function(){ saveExpr(+btn.getAttribute("data-hand"), true); });
+  });
+  b = $("btn-ready"); if(b) b.addEventListener("click", function(){
+    var mp = myPlayer(); if(!mp) return;
+    sendAction("setReady", { ready: !mp.ready });
+  });
+  b = $("btn-reroll"); if(b) b.addEventListener("click", function(){ if(armConfirm("reroll")) sendAction("rerollTheme", {}); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-play]"), function(btn){
+    btn.addEventListener("click", function(){
+      var handId = +btn.getAttribute("data-play");
+      if(armConfirm("play-"+handId)) sendAction("playCard", { handId: handId });
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".memo-toggle"), function(btn){
+    btn.addEventListener("click", function(){
+      var handId = +btn.getAttribute("data-hand");
+      if(memo.indexOf(handId)>=0) memo = memo.filter(function(x){ return x!==handId; });
+      else memo = memo.concat([handId]);
+      lsSet(LS_MEMO, JSON.stringify({ round: G.round, ids: memo }));
+      renderMain();
+    });
+  });
+  b = $("btn-memo-reset"); if(b) b.addEventListener("click", function(){
+    memo = []; lsSet(LS_MEMO, JSON.stringify({ round: G.round, ids: [] })); renderMain();
+  });
+  b = $("btn-next"); if(b) b.addEventListener("click", function(){ sendAction("nextRound", { round: G.round }); });
+  b = $("btn-restart"); if(b) b.addEventListener("click", function(){ if(armConfirm("restart")) sendAction("restartGame", {}); });
+  b = $("btn-copy"); if(b) b.addEventListener("click", function(){
+    var text = buildResultText();
+    var done = function(okCopy){
+      var okEl = $("copy-ok"), erEl = $("copy-err");
+      if(okEl) okEl.classList.toggle("hidden", !okCopy);
+      if(erEl) erEl.classList.toggle("hidden", okCopy);
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ fallbackCopy(); });
+    } else fallbackCopy();
+    function fallbackCopy(){
+      try{
+        var ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        var okCopy = document.execCommand("copy");
+        ta.remove(); done(okCopy);
+      }catch(e){ done(false); }
+    }
+  });
+}
+/* ドラフトとサーバー（共有状態）の表現が一致したらドラフトを片付ける */
+function syncDrafts(){
+  if(!G) return;
+  G.hands.forEach(function(h){
+    if(draftsLocal[h.handId]!==undefined && draftsLocal[h.handId].trim() === h.expression){
+      delete draftsLocal[h.handId];
+      storeDraft(G.round, h.handId, "");
+    }
+  });
+}
+/* 数字キーで自分のカードを選ぶ（元の ito と同じ） */
+window.addEventListener("keydown", function(e){
+  if(!entered || !G || G.phase!=="play") return;
+  if(e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+  var t = e.target;
+  if(t && (t.tagName==="INPUT" || t.tagName==="TEXTAREA" || t.isContentEditable)) return;
+  var idx = Number(e.key) - 1;
+  if(!Number.isInteger(idx) || idx < 0) return;
+  var unplayed = myHands().filter(function(c){ return !c.played; });
+  var card = unplayed[idx];
+  if(!card) return;
+  e.preventDefault();
+  var btn = document.getElementById("play-btn-"+card.handId);
+  if(btn) btn.click();
+});
+/* 対戦中の誤閉じ防止（元の ito と同じ） */
+window.addEventListener("beforeunload", function(e){
+  if(entered && G && G.phase!=="lobby") e.preventDefault();
+});
+/* ================= 初期化 ================= */
+$("btn-sound").addEventListener("click", function(){
+  soundOn = !soundOn;
+  lsSet(LS_SOUND, soundOn ? "on" : "off");
+  renderHeader();
+});
+$("btn-vibrate").addEventListener("click", function(){
+  vibrateOn = !vibrateOn;
+  lsSet(LS_VIBRATE, vibrateOn ? "on" : "off");
+  if(vibrateOn) buzz(50);
+  renderHeader();
+});
+$("form-join").addEventListener("submit", function(e){
+  e.preventDefault();
+  var name = $("in-name").value.trim();
+  var errEl = $("join-err");
+  if(!name){ errEl.textContent = "名前を入れてね"; errEl.classList.remove("hidden"); return; }
+  name = safeName(name);
+  if(G && G.players.some(function(p){ return p.id!==me.id && nameKey(p.name)===nameKey(name); })){
+    errEl.textContent = "その名前はもう使われてるよ。別の名前にしてね"; errEl.classList.remove("hidden"); return;
+  }
+  errEl.classList.add("hidden");
+  autoLeftNotice = false;
+  me.name = name; me.joinTs = Date.now();
+  enterPending = true; pendingJoin = true;
+  sendAction("enter", {});
+  setTimeout(function(){
+    if(enterPending){
+      enterPending = false; pendingJoin = false;
+      errEl.textContent = "参加できなかった。もう一度試してね"; errEl.classList.remove("hidden");
+    }
+  }, 8000);
+});
+$("in-name").addEventListener("keydown", function(e){
+  if(e.key==="Enter" && (e.isComposing || e.keyCode===229)) e.preventDefault();
+});
+/* 名前の同期：共有状態の自分の名前が変わったら（改名の反映）プレゼンスにも合わせる */
+var _origRender = render;
+render = function(){
+  if(entered && G){
+    var mp = myPlayer();
+    if(mp && mp.name !== me.name){ me.name = mp.name; publishPresence(); }
+  }
+  syncDrafts();
+  _origRender();
+};
+connectMQTT();
+renderHeader();
+renderEntry();
+</script>
+</body>
+</html>
