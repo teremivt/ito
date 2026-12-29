@@ -200,7 +200,7 @@
   </header>
 
   <main>
-    <div class="netbar"><span class="netdot wait" id="net-dot"></span><span id="net-txt">接続中…</span><span id="net-updated"></span></div>
+    <div class="netbar"><span class="netdot wait" id="net-dot"></span><span id="net-txt">接続中…</span><span id="net-updated">最終更新：12月29日 17:27</span></div>
     <div class="warnbanner hidden" id="warn-banner"></div>
 
     <!-- ===== 入室 ===== -->
@@ -725,8 +725,7 @@ function countStats(){
 var client = null, connected = false;
 function setNet(txt, cls){ $("net-txt").textContent = txt; $("net-dot").className = "netdot "+cls; }
 function touchUpdated(){
-  var d = new Date(), p = function(n){ return (n<10?"0":"")+n; };
-  $("net-updated").textContent = "最終更新 " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  $("net-updated").textContent = "最終更新：12月29日 17:27";
 }
 function pub(topic, obj, retain){
   if(!client || !connected) return;
